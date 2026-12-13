@@ -5,15 +5,14 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  type Announcements,
   type DragEndEvent,
-  type UniqueIdentifier,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { Dispatch } from 'react'
 import { rollFor, type Action } from '../domain/encounter'
 import type { Encounter } from '../domain/types'
 import { CombatantRow } from './CombatantRow'
+import { dragAnnouncements } from './dragAnnouncements'
 
 interface Props {
   encounter: Encounter
@@ -36,19 +35,6 @@ export function InitiativeList({ encounter, dispatch }: Props) {
     }
   }
 
-  // Screen-reader messages during drag and drop, using names instead of internal ids.
-  const nameOf = (id: UniqueIdentifier) => combatants.find((c) => c.id === id)?.name ?? 'Combatant'
-  const positionOf = (id: UniqueIdentifier) =>
-    `position ${combatants.findIndex((c) => c.id === id) + 1} of ${combatants.length}`
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}, ${positionOf(active.id)}.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${nameOf(active.id)} moved to ${positionOf(over.id)}.` : undefined,
-    onDragEnd: ({ active, over }) =>
-      over ? `${nameOf(active.id)} dropped at ${positionOf(over.id)}.` : undefined,
-    onDragCancel: ({ active }) => `Cancelled. ${nameOf(active.id)} returned to ${positionOf(active.id)}.`,
-  }
-
   if (combatants.length === 0) {
     return <p className="empty">No one here yet. Add a combatant or a saved group to get started.</p>
   }
@@ -58,7 +44,7 @@ export function InitiativeList({ encounter, dispatch }: Props) {
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragEnd={handleDragEnd}
-      accessibility={{ announcements }}
+      accessibility={{ announcements: dragAnnouncements(combatants) }}
     >
       <SortableContext items={combatants.map((c) => c.id)} strategy={verticalListSortingStrategy}>
         <ol className="list" aria-label="Turn order">
