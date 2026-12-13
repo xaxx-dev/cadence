@@ -1,0 +1,44 @@
+# Automatic AI code review: Claude reviews every pull request (when opened and on each new push)
+# and leaves inline comments plus a short summary.
+name: Claude PR review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Skip drafts, and PRs from forks (they can't access secrets anyway).
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request against the rules in CLAUDE.md. Focus, in order, on:
+            1. Bugs: wrong behaviour, edge cases (empty list, ties, removing the active combatant, round wrap).
+            2. Missing or weak tests for changed behaviour.
+            3. Saved-data safety: AppState shape changes without a storage version bump/migration.
+            4. Accessibility and touch/keyboard support.
+            Don't comment on formatting (Prettier handles it). Don't nitpick. If it looks good, say so briefly.
+
+            Use inline comments for specific lines, and `gh pr comment` for one short overall summary.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

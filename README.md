@@ -1,0 +1,33 @@
+# Cadence
+
+A simple, system-agnostic initiative tracker for tabletop RPGs.
+
+- Add combatants one at a time (with a count, e.g. 4 goblins) or a whole saved group with one click
+- Initiative is rolled automatically from any dice formula: `1d20+3`, `2d6`, `d20-1`, ...
+- Drag and drop to reorder (mouse, touch, or keyboard)
+- **Next** goes top to bottom and starts a new round after the last combatant
+- Everything is saved in your browser automatically
+
+## Run it locally
+
+Requires [Node.js](https://nodejs.org) (version in `.nvmrc`).
+
+```bash
+npm install      # once, downloads libraries into node_modules/
+npm run dev      # starts the app at http://localhost:5173
+```
+
+## Scripts
+
+| Command            | What it does                                     |
+| ------------------ | ------------------------------------------------ |
+| `npm run dev`      | Dev server with instant reload                   |
+| `npm test`         | Unit + component tests                           |
+| `npm run test:e2e` | Browser tests (desktop + phone sizes)            |
+| `npm run check`    | Everything CI checks: lint, format, tests, build |
+| `npm run format`   | Auto-format all files                            |
+
+## How this repo uses AI
+
+See [docs/LEARNING.md](docs/LEARNING.md) for a guided tour of the AI harness (CLAUDE.md, hooks, skills) and the
+AI-assisted CI/CD pipeline.

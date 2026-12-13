@@ -1,0 +1,67 @@
+import type { Dispatch } from 'react'
+import { rollFor, type Action } from '../domain/encounter'
+import type { Encounter } from '../domain/types'
+
+interface Props {
+  encounter: Encounter
+  dispatch: Dispatch<Action>
+}
+
+export function TurnControls({ encounter, dispatch }: Props) {
+  const { combatants, activeId, round } = encounter
+  const active = combatants.find((c) => c.id === activeId)
+  const empty = combatants.length === 0
+
+  return (
+    <div className="turn-controls">
+      <p className="status" aria-live="polite">
+        {active ? (
+          <>
+            <span className="status__round">Round {round}</span>
+            <span className="status__turn">{active.name}&rsquo;s turn</span>
+          </>
+        ) : (
+          <span className="status__turn status__turn--idle">Combat not started</span>
+        )}
+      </p>
+
+      <div className="button-row">
+        <button type="button" onClick={() => dispatch({ type: 'prev' })} disabled={!active}>
+          ◀ Prev
+        </button>
+        <button type="button" className="primary" onClick={() => dispatch({ type: 'next' })} disabled={empty}>
+          {active ? 'Next ▶' : 'Start ▶'}
+        </button>
+      </div>
+
+      <div className="button-row button-row--secondary">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'applyRolls', rolls: rollFor(combatants), startCombat: true })}
+          disabled={empty}
+          title="Re-roll everyone, sort, and start at round 1"
+        >
+          🎲 Roll all
+        </button>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'sort' })}
+          disabled={empty}
+          title="Sort by initiative"
+        >
+          ⇅ Sort
+        </button>
+        <button
+          type="button"
+          className="danger"
+          onClick={() => {
+            if (window.confirm('Remove everyone from the encounter?')) dispatch({ type: 'clear' })
+          }}
+          disabled={empty}
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+  )
+}

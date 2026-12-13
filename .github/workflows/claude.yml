@@ -1,0 +1,57 @@
+# Lets you summon Claude from GitHub: write "@claude <request>" in an issue, PR, or review comment
+# (or in a new issue's body) and Claude will answer, or write the code and open a PR.
+#
+# SECURITY: this repo is public, so only the repo OWNER can trigger it. Otherwise anyone could
+# spend your Claude usage by commenting "@claude".
+name: Claude
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened]
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issue_comment' &&
+        contains(github.event.comment.body, '@claude') &&
+        github.event.comment.author_association == 'OWNER') ||
+      (github.event_name == 'pull_request_review_comment' &&
+        contains(github.event.comment.body, '@claude') &&
+        github.event.comment.author_association == 'OWNER') ||
+      (github.event_name == 'pull_request_review' &&
+        contains(github.event.review.body, '@claude') &&
+        github.event.review.author_association == 'OWNER') ||
+      (github.event_name == 'issues' &&
+        contains(github.event.issue.body, '@claude') &&
+        github.event.issue.author_association == 'OWNER')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read # lets Claude read CI results on PRs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          additional_permissions: |
+            actions: read
+          # Let Claude run the project's checks so it can verify its own work.
+          claude_args: |
+            --allowedTools "Bash(npm run *),Bash(npm test),Bash(npx vitest *),Bash(npx prettier *),Bash(git *),Bash(gh pr *),Bash(gh issue *)"
