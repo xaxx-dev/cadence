@@ -27,6 +27,8 @@ export type Action =
   | { type: 'clear' }
   | { type: 'saveGroup'; group: Group }
   | { type: 'deleteGroup'; id: string }
+  /** Append already-merged groups (see mergeGroups in groupFile.ts). */
+  | { type: 'importGroups'; groups: Group[] }
 
 /** Highest initiative first, unrolled (null) last. */
 export function compareInitiative(a: Combatant, b: Combatant): number {
@@ -142,6 +144,10 @@ export function appReducer(state: AppState, action: Action): AppState {
 
     case 'deleteGroup':
       return { ...state, groups: state.groups.filter((g) => g.id !== action.id) }
+
+    case 'importGroups':
+      if (action.groups.length === 0) return state
+      return { ...state, groups: [...state.groups, ...action.groups] }
   }
 }
 

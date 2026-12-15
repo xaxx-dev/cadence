@@ -54,3 +54,29 @@ test('drag and drop reorders the list', async ({ page }) => {
   await page.keyboard.press('Space')
   await expect(rows(page).first()).toContainText('Second')
 })
+
+test('export groups to a file and import them back', async ({ page }, testInfo) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.goto('/')
+  await addCombatant(page, 'Fighter', '12')
+  await page.getByLabel('Save current list as a group').fill('The Party')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export groups' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toMatch(/^cadence-groups-\d{4}-\d{2}-\d{2}\.json$/)
+  const file = testInfo.outputPath('groups.json')
+  await download.saveAs(file)
+
+  await page.getByRole('button', { name: 'Delete group The Party' }).click()
+  await expect(page.getByRole('button', { name: 'Add group The Party' })).toHaveCount(0)
+
+  await page.getByLabel('Import groups').setInputFiles(file)
+  await expect(page.getByText('Imported 1 group.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add group The Party' })).toBeVisible()
+
+  // Importing the same file again adds nothing.
+  await page.getByLabel('Import groups').setInputFiles(file)
+  await expect(page.getByText('No new groups. Skipped 1 duplicate.')).toBeVisible()
+})

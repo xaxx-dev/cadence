@@ -62,3 +62,52 @@ describe('App', () => {
     expect(rowNames()).toEqual(['Goblin'])
   })
 })
+
+describe('Group export/import', () => {
+  const groupsFile = (groups: unknown[]) =>
+    new File([JSON.stringify({ format: 'cadence-groups', version: 1, groups })], 'groups.json', {
+      type: 'application/json',
+    })
+  const goblins = { name: 'Goblins', members: [{ name: 'Goblin', kind: 'monster', formula: '1d20+2' }] }
+
+  it('imports groups from a file and reports what happened', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.upload(screen.getByLabelText('Import groups'), groupsFile([goblins, goblins]))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Imported 1 group. Skipped 1 duplicate.')
+    expect(screen.getByRole('button', { name: 'Add group Goblins' })).toBeInTheDocument()
+  })
+
+  it('shows an error for a bad file and keeps existing groups', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.upload(screen.getByLabelText('Import groups'), groupsFile([goblins]))
+
+    await user.upload(
+      screen.getByLabelText('Import groups'),
+      new File(['{oops'], 'bad.json', { type: 'application/json' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('not valid JSON')
+    expect(screen.getByRole('button', { name: 'Add group Goblins' })).toBeInTheDocument()
+  })
+
+  it('exports groups as a downloaded JSON file', async () => {
+    const user = userEvent.setup()
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:fake')
+    URL.createObjectURL = createObjectURL
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(<App />)
+
+    expect(screen.getByRole('button', { name: 'Export groups' })).toBeDisabled()
+    await user.upload(screen.getByLabelText('Import groups'), groupsFile([goblins]))
+    await user.click(screen.getByRole('button', { name: 'Export groups' }))
+
+    expect(click).toHaveBeenCalledOnce()
+    const exported = JSON.parse(await createObjectURL.mock.calls[0][0].text())
+    expect(exported.groups).toEqual([goblins])
+  })
+})
