@@ -52,6 +52,28 @@ describe('App', () => {
     expect(rowNames()).toEqual(['Fighter', 'Wizard'])
   })
 
+  it('only adds missing group members and numbers new monsters', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await addCombatant(user, 'Fighter', '12')
+    await addCombatant(user, 'Wizard', '8')
+    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Everyone is already here: nothing is added, and the user is told.
+    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    expect(rowNames()).toHaveLength(2)
+    expect(screen.getByText('Everyone in The Party is already here.')).toBeInTheDocument()
+
+    // Remove one by mistake: only that one comes back.
+    await user.click(screen.getByRole('button', { name: /remove wizard/i }))
+    expect(rowNames()).toEqual(['Fighter'])
+    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    expect(rowNames()).toHaveLength(2)
+    expect(rowNames()).toContain('Wizard')
+  })
+
   it('remembers the encounter after a reload', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<App />)
