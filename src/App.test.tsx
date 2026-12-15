@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -73,10 +73,15 @@ describe('Group export/import', () => {
   it('imports groups from a file and reports what happened', async () => {
     const user = userEvent.setup()
     render(<App />)
+    // Live regions must exist (empty) *before* the message, or screen readers may not announce it.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
 
     await user.upload(screen.getByLabelText('Import groups'), groupsFile([goblins, goblins]))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Imported 1 group. Skipped 1 duplicate.')
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Imported 1 group. Skipped 1 duplicate.'),
+    )
     expect(screen.getByRole('button', { name: 'Add group Goblins' })).toBeInTheDocument()
   })
 
@@ -90,15 +95,15 @@ describe('Group export/import', () => {
       new File(['{oops'], 'bad.json', { type: 'application/json' }),
     )
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('not valid JSON')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('not valid JSON'))
+    // The previous success message is cleared, so only the current outcome is shown.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(screen.getByRole('button', { name: 'Add group Goblins' })).toBeInTheDocument()
   })
 
   it('exports groups as a downloaded JSON file', async () => {
     const user = userEvent.setup()
-    const createObjectURL = vi.fn((_blob: Blob) => 'blob:fake')
-    URL.createObjectURL = createObjectURL
-    URL.revokeObjectURL = vi.fn()
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake')
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     render(<App />)
 
@@ -107,7 +112,7 @@ describe('Group export/import', () => {
     await user.click(screen.getByRole('button', { name: 'Export groups' }))
 
     expect(click).toHaveBeenCalledOnce()
-    const exported = JSON.parse(await createObjectURL.mock.calls[0][0].text())
+    const exported = JSON.parse(await (createObjectURL.mock.calls[0][0] as Blob).text())
     expect(exported.groups).toEqual([goblins])
   })
 })

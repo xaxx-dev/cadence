@@ -160,14 +160,14 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
           ⇧ Import
         </label>
       </div>
-      {notice && (
-        <p
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-          className={notice.kind === 'error' ? 'notice notice--error' : 'notice'}
-        >
-          {notice.text}
-        </p>
-      )}
+      {/* Live regions are always in the page and only their text changes: screen readers reliably
+          announce text added to an existing region, but often miss a region that appears already filled. */}
+      <p role="status" className="notice">
+        {notice?.kind === 'success' ? notice.text : ''}
+      </p>
+      <p role="alert" className="notice notice--error">
+        {notice?.kind === 'error' ? notice.text : ''}
+      </p>
     </div>
   )
 }

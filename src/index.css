@@ -479,3 +479,8 @@ input[aria-invalid='true'] {
 .notice--error {
   color: var(--danger);
 }
+
+/* Empty live regions stay in the page but take no space. */
+.notice:empty {
+  margin: 0;
+}
