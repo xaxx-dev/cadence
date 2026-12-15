@@ -1,4 +1,4 @@
-import { useId, useState, type ChangeEvent, type Dispatch, type FormEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type Dispatch, type FormEvent } from 'react'
 import { createCombatants, type Action } from '../domain/encounter'
 import { planGroupAdd } from '../domain/groupAdd'
 import { mergeGroups, parseGroupsFile, serializeGroups } from '../domain/groupFile'
@@ -32,7 +32,7 @@ interface Props {
 
 export function GroupsPanel({ groups, combatants, dispatch }: Props) {
   const [name, setName] = useState('')
-  const [notice, setNotice] = useState<Notice>(null)
+  const [notice, setNotice] = useState<Notice>(null); const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); function clearNotice() { clearTimeout(noticeTimer.current); setNotice(null) } function showNotice(next: Notice) { clearTimeout(noticeTimer.current); setNotice(null); noticeTimer.current = setTimeout(() => setNotice(next), 50) }
   const id = useId()
   const canSave = name.trim() !== '' && combatants.length > 0
 
@@ -51,10 +51,10 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
   function handleAdd(g: Group) {
     const { toAdd } = planGroupAdd(g.members, combatants)
     if (toAdd.length === 0) {
-      setNotice({ kind: 'success', text: `Everyone in ${g.name} is already here.` })
+      showNotice({ kind: 'success', text: `Everyone in ${g.name} is already here.` })
       return
     }
-    setNotice(null)
+    clearNotice()
     dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: true }) })
   }
 
@@ -69,7 +69,7 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
     input.value = '' // so picking the same file again still triggers a change
     if (!file) return
     if (file.size > MAX_IMPORT_BYTES) {
-      setNotice({ kind: 'error', text: 'That file is too large to be a groups file.' })
+      showNotice({ kind: 'error', text: 'That file is too large to be a groups file.' })
       return
     }
 
@@ -77,12 +77,12 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
     try {
       text = await file.text()
     } catch {
-      setNotice({ kind: 'error', text: 'Import failed: the file could not be read.' })
+      showNotice({ kind: 'error', text: 'Import failed: the file could not be read.' })
       return
     }
     const result = parseGroupsFile(text)
     if (!result.ok) {
-      setNotice({ kind: 'error', text: `Import failed: ${result.error}` })
+      showNotice({ kind: 'error', text: `Import failed: ${result.error}` })
       return
     }
     const { added, skipped } = mergeGroups(groups, result.groups, () => crypto.randomUUID())
@@ -90,7 +90,7 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
 
     const parts = [added.length === 0 ? 'No new groups.' : `Imported ${plural(added.length, 'group')}.`]
     if (skipped > 0) parts.push(`Skipped ${plural(skipped, 'duplicate')}.`)
-    setNotice({ kind: 'success', text: parts.join(' ') })
+    showNotice({ kind: 'success', text: parts.join(' ') })
   }
 
   return (
