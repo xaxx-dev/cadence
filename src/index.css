@@ -423,3 +423,64 @@ input[aria-invalid='true'] {
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+
+/* ---- Group export/import ---- */
+.file-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.file-actions > * {
+  flex: 1 1 0;
+}
+
+/* A <label> that looks like the app's buttons (wraps the hidden file input). */
+.button-like {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.button-like:hover {
+  border-color: var(--text-muted);
+}
+
+.button-like:focus-within {
+  outline: 2px solid var(--active-border);
+  outline-offset: 2px;
+}
+
+/* Hidden visually, but still focusable and announced by screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.notice {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--pc);
+}
+
+.notice--error {
+  color: var(--danger);
+}
+
+/* Empty live regions stay in the page but take no space. */
+.notice:empty {
+  margin: 0;
+}
