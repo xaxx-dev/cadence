@@ -105,8 +105,15 @@ export function mergeGroups(existing: Group[], incoming: GroupData[], newId: () 
   const added: Group[] = []
   let skipped = 0
 
+  // True if `candidate` is `base` itself or a "base (n)" name made by an earlier rename.
+  const isNameOrRenamed = (candidate: string, base: string) => {
+    const c = normalize(candidate)
+    const b = normalize(base)
+    return c === b || (c.startsWith(`${b} (`) && /^\(\d+\)$/.test(c.slice(b.length + 1)))
+  }
+
   for (const g of incoming) {
-    if (known.some((k) => normalize(k.name) === normalize(g.name) && sameMembers(k.members, g.members))) {
+    if (known.some((k) => isNameOrRenamed(k.name, g.name) && sameMembers(k.members, g.members))) {
       skipped++
       continue
     }

@@ -15,8 +15,12 @@ function downloadText(text: string, filename: string) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
+  // Attach to the DOM (older Firefox needs it) and free the URL later (Safari/iOS can cancel the
+  // download if it is revoked right after the click).
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 interface Props {
@@ -58,7 +62,14 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
       return
     }
 
-    const result = parseGroupsFile(await file.text())
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      setNotice({ kind: 'error', text: 'Import failed: the file could not be read.' })
+      return
+    }
+    const result = parseGroupsFile(text)
     if (!result.ok) {
       setNotice({ kind: 'error', text: `Import failed: ${result.error}` })
       return

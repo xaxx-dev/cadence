@@ -100,6 +100,24 @@ describe('mergeGroups', () => {
     expect(result.skipped).toBe(1)
   })
 
+  it('is idempotent: merging the same file twice adds nothing the second time', () => {
+    const file = [
+      { name: 'The Party', members: [party.members[0]] }, // clashes with existing name → renamed
+      { name: 'Goblins', members: goblins.members },
+    ]
+    const first = mergeGroups([party], file, newId)
+    expect(first.added.map((g) => g.name)).toEqual(['The Party (2)', 'Goblins'])
+
+    const second = mergeGroups([party, ...first.added], file, newId)
+    expect(second).toEqual({ added: [], skipped: 2 })
+  })
+
+  it('does not treat a similarly named group with other members as a duplicate', () => {
+    const existing = [{ ...party, id: 'x', name: 'The Party (2)', members: [party.members[1]] }]
+    const result = mergeGroups(existing, [{ name: 'The Party', members: [party.members[0]] }], newId)
+    expect(result.added.map((g) => g.name)).toEqual(['The Party'])
+  })
+
   it('picks the next free number', () => {
     const existing = [party, { ...party, id: 'x', name: 'The Party (2)', members: [] }]
     const result = mergeGroups(existing, [{ name: 'The Party', members: [party.members[1]] }], newId)
