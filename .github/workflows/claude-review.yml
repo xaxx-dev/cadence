@@ -28,9 +28,6 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Also review commits that Claude itself pushed after an "@claude" request. Bots are blocked by
-          # default (to prevent bot loops); this is safe because only the repo owner can summon Claude.
-          allowed_bots: 'claude'
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
