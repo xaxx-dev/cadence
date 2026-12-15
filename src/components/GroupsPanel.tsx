@@ -1,5 +1,6 @@
 import { useId, useState, type ChangeEvent, type Dispatch, type FormEvent } from 'react'
 import { createCombatants, type Action } from '../domain/encounter'
+import { planGroupAdd } from '../domain/groupAdd'
 import { mergeGroups, parseGroupsFile, serializeGroups } from '../domain/groupFile'
 import type { Combatant, Group } from '../domain/types'
 
@@ -45,6 +46,16 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
     }
     dispatch({ type: 'saveGroup', group })
     setName('')
+  }
+
+  function handleAdd(g: Group) {
+    const { toAdd } = planGroupAdd(g.members, combatants)
+    if (toAdd.length === 0) {
+      setNotice({ kind: 'success', text: `Everyone in ${g.name} is already here.` })
+      return
+    }
+    setNotice(null)
+    dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: true }) })
   }
 
   function handleExport() {
@@ -103,9 +114,7 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
                 type="button"
                 className="primary"
                 aria-label={`Add group ${g.name}`}
-                onClick={() =>
-                  dispatch({ type: 'addCombatants', combatants: createCombatants(g.members, { roll: true }) })
-                }
+                onClick={() => handleAdd(g)}
               >
                 + Add &amp; roll
               </button>
