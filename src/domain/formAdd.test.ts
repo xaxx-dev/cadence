@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { planFormAdd } from './formAdd'
+import { recordMonsters } from './numbering'
 import type { CombatantKind } from './types'
 
 /** Combatants already in the list. The id is the name plus its position, so duplicates stay distinct. */
@@ -7,7 +8,8 @@ const list = (names: string[], kind: CombatantKind = 'monster') =>
   names.map((name, i) => ({ id: `${name}#${i}`, name, kind }))
 
 function add(name: string, count: number, existing = list([]), kind: CombatantKind = 'monster') {
-  const { toAdd, renames } = planFormAdd({ name, kind, formula: '1d20' }, count, existing)
+  const used = recordMonsters([], existing)
+  const { toAdd, renames } = planFormAdd({ name, kind, formula: '1d20' }, count, existing, used)
   return { names: toAdd.map((c) => c.name), renames }
 }
 
@@ -17,8 +19,8 @@ describe('planFormAdd: plain monster names', () => {
     expect(add('Goblin', 3)).toEqual({ names: ['Goblin 1', 'Goblin 2', 'Goblin 3'], renames: {} })
   })
 
-  it('continues after the highest number in the list, ignoring case', () => {
-    const existing = list(['Goblin 1', 'Goblin 3', 'Orc 8'])
+  it('continues after the numbers in the list, ignoring case', () => {
+    const existing = list(['Goblin 3', 'Goblin 1', 'Goblin 2', 'Orc 8'])
     expect(add('Goblin', 1, existing).names).toEqual(['Goblin 4'])
     expect(add('goblin', 2, existing).names).toEqual(['goblin 4', 'goblin 5'])
   })

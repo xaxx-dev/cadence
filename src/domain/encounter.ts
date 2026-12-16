@@ -5,10 +5,11 @@
  * stays predictable and easy to test.
  */
 import { cryptoRng, rollFormula, type RollResult, type Rng } from './dice'
+import { recordMonsters } from './numbering'
 import type { AppState, Combatant, CombatantTemplate, Encounter, Group } from './types'
 
 export const initialState: AppState = {
-  encounter: { combatants: [], activeId: null, round: 1 },
+  encounter: { combatants: [], activeId: null, round: 1, usedNumbers: [] },
   groups: [],
 }
 
@@ -77,7 +78,8 @@ export function appReducer(state: AppState, action: Action): AppState {
       const { renames = {} } = action
       const renamed = list.map((c) => (c.id in renames ? { ...c, name: renames[c.id] } : c))
       const combatants = action.combatants.reduce(insertByInitiative, renamed)
-      return withEncounter(state, { ...encounter, combatants })
+      const usedNumbers = recordMonsters(encounter.usedNumbers, combatants)
+      return withEncounter(state, { ...encounter, combatants, usedNumbers })
     }
 
     case 'applyRolls': {
@@ -87,7 +89,12 @@ export function appReducer(state: AppState, action: Action): AppState {
       })
       if (!action.startCombat) return withEncounter(state, { ...encounter, combatants: updated })
       const sorted = sortByInitiative(updated)
-      return withEncounter(state, { combatants: sorted, activeId: sorted[0]?.id ?? null, round: 1 })
+      return withEncounter(state, {
+        ...encounter,
+        combatants: sorted,
+        activeId: sorted[0]?.id ?? null,
+        round: 1,
+      })
     }
 
     case 'setInitiative': {
@@ -116,7 +123,9 @@ export function appReducer(state: AppState, action: Action): AppState {
         // Hand the turn to whoever was next in line.
         activeId = combatants.length === 0 ? null : combatants[idx % combatants.length].id
       }
-      return withEncounter(state, { ...encounter, combatants, activeId })
+      // The fight is over when the last monster is gone: the next one numbers from 1 again.
+      const usedNumbers = combatants.some((c) => c.kind === 'monster') ? encounter.usedNumbers : []
+      return withEncounter(state, { ...encounter, combatants, activeId, usedNumbers })
     }
 
     case 'next': {

@@ -2,16 +2,16 @@ import { useId, useState, type Dispatch, type FormEvent } from 'react'
 import { isValidFormula } from '../domain/dice'
 import { createCombatants, type Action } from '../domain/encounter'
 import { planFormAdd } from '../domain/formAdd'
-import type { Combatant, CombatantKind } from '../domain/types'
+import type { CombatantKind, Encounter } from '../domain/types'
 
 interface Props {
-  combatants: Combatant[]
+  encounter: Encounter
   dispatch: Dispatch<Action>
 }
 
 const MAX_COUNT = 50
 
-export function AddCombatantForm({ combatants, dispatch }: Props) {
+export function AddCombatantForm({ encounter, dispatch }: Props) {
   const [name, setName] = useState('')
   const [formula, setFormula] = useState('1d20')
   const [kind, setKind] = useState<CombatantKind>('pc')
@@ -26,7 +26,7 @@ export function AddCombatantForm({ combatants, dispatch }: Props) {
     e.preventDefault()
     if (!canSubmit) return
     const template = { name: name.trim(), kind, formula: formula.trim() }
-    const { toAdd, renames } = planFormAdd(template, count, combatants)
+    const { toAdd, renames } = planFormAdd(template, count, encounter.combatants, encounter.usedNumbers)
     dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: autoRoll }), renames })
     setName('')
     setCount(1)

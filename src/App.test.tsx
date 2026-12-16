@@ -106,6 +106,25 @@ describe('App', () => {
     expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2'])
   })
 
+  it('gives reinforcements a new number after a monster was removed, also after a reload', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<App />)
+    await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
+    await addCombatant(user, 'Goblin', '15')
+    await user.type(screen.getByLabelText('Save current list as a group'), 'Goblins')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
+    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
+    expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3'])
+
+    await user.click(screen.getByRole('button', { name: /remove goblin 3/i }))
+    unmount()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
+    expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 4'])
+  })
+
   it('remembers the encounter after a reload', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<App />)

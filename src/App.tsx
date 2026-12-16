@@ -25,11 +25,11 @@ export default function App() {
         <aside className="sidebar">
           <section className="panel" aria-labelledby="add-heading">
             <h2 id="add-heading">Add combatant</h2>
-            <AddCombatantForm combatants={encounter.combatants} dispatch={dispatch} />
+            <AddCombatantForm encounter={encounter} dispatch={dispatch} />
           </section>
           <section className="panel" aria-labelledby="groups-heading">
             <h2 id="groups-heading">Groups</h2>
-            <GroupsPanel groups={groups} combatants={encounter.combatants} dispatch={dispatch} />
+            <GroupsPanel groups={groups} encounter={encounter} dispatch={dispatch} />
           </section>
         </aside>
       </main>
