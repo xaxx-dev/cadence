@@ -25,7 +25,7 @@ export default function App() {
         <aside className="sidebar">
           <section className="panel" aria-labelledby="add-heading">
             <h2 id="add-heading">Add combatant</h2>
-            <AddCombatantForm dispatch={dispatch} />
+            <AddCombatantForm combatants={encounter.combatants} dispatch={dispatch} />
           </section>
           <section className="panel" aria-labelledby="groups-heading">
             <h2 id="groups-heading">Groups</h2>

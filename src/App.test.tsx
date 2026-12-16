@@ -74,6 +74,38 @@ describe('App', () => {
     expect(rowNames()).toContain('Wizard')
   })
 
+  it('numbers monsters added through the form after the ones in the list', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
+
+    await addCombatant(user, 'Goblin', '15')
+    expect(rowNames()).toEqual(['Goblin'])
+    await user.click(screen.getByRole('button', { name: /start/i }))
+
+    // The second one numbers the first, which keeps its place and its turn.
+    await addCombatant(user, 'Goblin', '10')
+    expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2'])
+    expect(screen.getByText('Goblin 1’s turn')).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Count'))
+    await user.type(screen.getByLabelText('Count'), '{Control>}a{/Control}2')
+    await addCombatant(user, 'goblin', '5')
+    expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2', 'goblin 3', 'goblin 4'])
+  })
+
+  it('numbers a plain monster when a group adds another one', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
+    await addCombatant(user, 'Goblin', '15')
+    await user.type(screen.getByLabelText('Save current list as a group'), 'Goblins')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
+    expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2'])
+  })
+
   it('remembers the encounter after a reload', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<App />)

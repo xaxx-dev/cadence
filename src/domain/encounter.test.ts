@@ -33,6 +33,22 @@ describe('sorting', () => {
   })
 })
 
+describe('addCombatants', () => {
+  it('renames existing combatants without changing anything else about them', () => {
+    // Hand-arranged order (5 above 20), and it is the renamed one's turn.
+    const before = stateWith([c('a', 5), { ...c('b', 20), rollDetail: '20' }, c('d', 3)], 'b', 2)
+    const s = appReducer(before, {
+      type: 'addCombatants',
+      combatants: [c('x', 10)],
+      renames: { b: 'Goblin 1' },
+    })
+    expect(ids(s)).toEqual(['a', 'b', 'x', 'd'])
+    expect(s.encounter.combatants[1]).toEqual({ ...before.encounter.combatants[1], name: 'Goblin 1' })
+    expect(s.encounter).toMatchObject({ activeId: 'b', round: 2 })
+    expect(before.encounter.combatants[1].name).toBe('b') // the reducer must not mutate
+  })
+})
+
 describe('turn order', () => {
   const three = [c('a', 20), c('b', 15), c('c', 10)]
 

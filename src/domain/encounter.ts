@@ -13,8 +13,11 @@ export const initialState: AppState = {
 }
 
 export type Action =
-  /** Add new combatants, slotting each one in by initiative without reshuffling existing rows. */
-  | { type: 'addCombatants'; combatants: Combatant[] }
+  /**
+   * Add new combatants, slotting each one in by initiative without reshuffling existing rows.
+   * `renames` (id -> name) renames existing ones in the same step, e.g. "Goblin" -> "Goblin 1".
+   */
+  | { type: 'addCombatants'; combatants: Combatant[]; renames?: Record<string, string> }
   /** Apply roll results by combatant id. `startCombat` re-sorts and starts round 1. */
   | { type: 'applyRolls'; rolls: Record<string, RollResult>; startCombat: boolean }
   | { type: 'setInitiative'; id: string; initiative: number | null }
@@ -71,7 +74,9 @@ export function appReducer(state: AppState, action: Action): AppState {
 
   switch (action.type) {
     case 'addCombatants': {
-      const combatants = action.combatants.reduce(insertByInitiative, list)
+      const { renames = {} } = action
+      const renamed = list.map((c) => (c.id in renames ? { ...c, name: renames[c.id] } : c))
+      const combatants = action.combatants.reduce(insertByInitiative, renamed)
       return withEncounter(state, { ...encounter, combatants })
     }
 

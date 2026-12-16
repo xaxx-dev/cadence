@@ -1,23 +1,16 @@
+import { norm, numberPlainMonsters, splitNumber, type AddPlan, type Listed } from './numbering'
 import type { CombatantTemplate } from './types'
-
-const norm = (name: string) => name.trim().toLowerCase()
-
-/** "Goblin 3" -> { base: "Goblin", n: 3 }; "Goblin" -> { base: "Goblin", n: null }. */
-function splitNumber(name: string): { base: string; n: number | null } {
-  const m = /^(.*\S)\s+(\d+)$/.exec(name.trim())
-  return m ? { base: m[1], n: Number(m[2]) } : { base: name.trim(), n: null }
-}
 
 /**
  * Decides which members of a saved group to add to an encounter.
  * - PCs / NPCs whose name is already present are skipped (the others are added).
  * - Monsters are always added. If monsters with the same base name exist, new ones are numbered after
- *   them ("Goblin 1".."Goblin 3" present -> "Goblin 4", "Goblin 5"). A bare "Goblin" counts as number 1.
+ *   them ("Goblin 1".."Goblin 3" present -> "Goblin 4", "Goblin 5"). A plain "Goblin" becomes "Goblin 1".
  */
 export function planGroupAdd(
   members: CombatantTemplate[],
-  existing: { name: string; kind: string }[],
-): { toAdd: CombatantTemplate[]; skipped: number } {
+  existing: Listed[],
+): AddPlan & { skipped: number } {
   const present = new Set(existing.map((c) => norm(c.name)))
   const highest = new Map<string, number>() // base name -> highest number in use
   for (const c of existing) {
@@ -51,5 +44,5 @@ export function planGroupAdd(
       toAdd.push({ ...m, name: `${base} ${top + 1}` })
     }
   }
-  return { toAdd, skipped }
+  return { ...numberPlainMonsters(existing, toAdd), skipped }
 }
