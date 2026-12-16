@@ -49,13 +49,13 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
   }
 
   function handleAdd(g: Group) {
-    const { toAdd } = planGroupAdd(g.members, combatants)
+    const { toAdd, renames } = planGroupAdd(g.members, combatants)
     if (toAdd.length === 0) {
       setNotice({ kind: 'success', text: `Everyone in ${g.name} is already here.` })
       return
     }
     setNotice(null)
-    dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: true }) })
+    dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: true }), renames })
   }
 
   function handleExport() {
