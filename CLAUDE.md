@@ -29,13 +29,22 @@ are a planned target, so everything must work with touch and at narrow widths.
 
 - Every behaviour change needs a test: logic → `src/domain/*.test.ts`; user flows → `src/App.test.tsx` or `e2e/`.
 - In tests, find elements by role/label text (what a user sees), not by CSS class, where possible.
+- Start tests from the state users are normally in, reached through the UI or reducer actions, not only a
+  convenient hand-made one. Example: adding combatants and Roll all already leave the list highest-first, so a
+  Sort test that only starts from a shuffled list misses what the first click does in normal play.
 - Accessibility: every button needs an accessible name; everything must be usable by keyboard and touch.
 - Don't hard-code rules from one game system (e.g. D&D). Initiative is "a dice formula per combatant".
 - Don't add a dependency without explaining why in the PR description.
 - Keep changes focused: one feature/fix per branch and PR.
+- If a request is ambiguous, or describes the app differently from how it works now, ask before writing code (on
+  GitHub: reply with the question and stop). Example: an issue said Sort was alphabetical, but it sorts by initiative.
 
 ## Git workflow
 
 - Never commit directly to `main`. Branch as `feat/<short-name>` or `fix/<short-name>`, then open a PR.
 - CI (lint, format, tests, build, e2e) must pass before merge. Claude reviews every PR automatically.
+- Put `.github/workflows/` changes in their own PR and merge it first. The Claude review skips itself on a PR
+  where `claude-review.yml` differs from `main`, so feature code in that PR would go unreviewed.
+- A green check doesn't prove the work ran: a skipped review still shows green. Before relying on it, confirm
+  the review comment exists or read the job log.
 - Commit messages: short, imperative ("Add HP tracking", not "Added stuff").
