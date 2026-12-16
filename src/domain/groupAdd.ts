@@ -1,24 +1,31 @@
-import { norm, numberPlainMonsters, splitNumber, type AddPlan, type Listed } from './numbering'
-import type { CombatantTemplate } from './types'
+import {
+  findUsed,
+  isUsed,
+  nextNumber,
+  norm,
+  numberPlainMonsters,
+  recordNumber,
+  reservePlain,
+  splitNumber,
+  type AddPlan,
+  type Listed,
+} from './numbering'
+import type { CombatantTemplate, UsedNumbers } from './types'
 
 /**
  * Decides which members of a saved group to add to an encounter.
  * - PCs / NPCs whose name is already present are skipped (the others are added).
- * - Monsters are always added. If monsters with the same base name exist, new ones are numbered after
- *   them ("Goblin 1".."Goblin 3" present -> "Goblin 4", "Goblin 5"). A plain "Goblin" becomes "Goblin 1".
+ * - Monsters are always added. If the base name was in this fight before (`used`, which includes removed
+ *   monsters), new ones get the lowest unused numbers: "Goblin 1".."Goblin 3" used -> "Goblin 4",
+ *   "Goblin 5". Otherwise they keep their saved names. A plain "Goblin" becomes "Goblin 1".
  */
 export function planGroupAdd(
   members: CombatantTemplate[],
   existing: Listed[],
+  used: UsedNumbers[],
 ): AddPlan & { skipped: number } {
   const present = new Set(existing.map((c) => norm(c.name)))
-  const highest = new Map<string, number>() // base name -> highest number in use
-  for (const c of existing) {
-    if (c.kind !== 'monster') continue
-    const { base, n } = splitNumber(c.name)
-    const key = norm(base)
-    highest.set(key, Math.max(highest.get(key) ?? 0, n ?? 1))
-  }
+  let taken = reservePlain(used, existing) // grows as members get their numbers
 
   const toAdd: CombatantTemplate[] = []
   let skipped = 0
@@ -33,16 +40,16 @@ export function planGroupAdd(
       continue
     }
     const { base, n } = splitNumber(m.name)
-    const key = norm(base)
-    const top = highest.get(key) ?? 0
-    if (top === 0) {
-      // Nothing like it in the encounter yet: keep the saved name.
-      highest.set(key, n ?? 1)
+    const newToFight = !findUsed(used, base)
+    const savedNameIsFree = n === null ? !findUsed(taken, base) : !isUsed(taken, base, n)
+    if (newToFight && savedNameIsFree) {
+      taken = recordNumber(taken, base, n ?? 1)
       toAdd.push(m)
     } else {
-      highest.set(key, top + 1)
-      toAdd.push({ ...m, name: `${base} ${top + 1}` })
+      const next = nextNumber(taken, base)
+      taken = recordNumber(taken, base, next)
+      toAdd.push({ ...m, name: `${base} ${next}` })
     }
   }
-  return { ...numberPlainMonsters(existing, toAdd), skipped }
+  return { ...numberPlainMonsters(existing, toAdd, used), skipped }
 }

@@ -25,12 +25,26 @@ export interface Group {
   members: CombatantTemplate[]
 }
 
+/**
+ * The numbers used this fight by monsters sharing a base name ("goblin"), including removed ones.
+ * 1..upTo are all used. `beyond` holds used numbers after a gap: Goblin 1-3 and a typed "Goblin 99"
+ * give { base: 'goblin', upTo: 3, beyond: [99] }.
+ */
+export interface UsedNumbers {
+  /** Lower-case name without the number. */
+  base: string
+  upTo: number
+  beyond: number[]
+}
+
 export interface Encounter {
   /** Turn order, top to bottom. */
   combatants: Combatant[]
   /** Whose turn it is. null = combat hasn't started. */
   activeId: string | null
   round: number
+  /** One entry per monster base name seen this fight. Empty again once no monsters are left. */
+  usedNumbers: UsedNumbers[]
 }
 
 export interface AppState {

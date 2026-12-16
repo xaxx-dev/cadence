@@ -14,7 +14,7 @@ function c(id: string, initiative: number | null): Combatant {
 }
 
 function stateWith(combatants: Combatant[], activeId: string | null = null, round = 1): AppState {
-  return { ...initialState, encounter: { combatants, activeId, round } }
+  return { ...initialState, encounter: { ...initialState.encounter, combatants, activeId, round } }
 }
 
 const ids = (s: AppState) => s.encounter.combatants.map((x) => x.id)

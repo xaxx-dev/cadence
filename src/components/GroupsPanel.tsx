@@ -2,7 +2,7 @@ import { useId, useState, type ChangeEvent, type Dispatch, type FormEvent } from
 import { createCombatants, type Action } from '../domain/encounter'
 import { planGroupAdd } from '../domain/groupAdd'
 import { mergeGroups, parseGroupsFile, serializeGroups } from '../domain/groupFile'
-import type { Combatant, Group } from '../domain/types'
+import type { Encounter, Group } from '../domain/types'
 
 const MAX_IMPORT_BYTES = 1_000_000
 
@@ -26,11 +26,12 @@ function downloadText(text: string, filename: string) {
 
 interface Props {
   groups: Group[]
-  combatants: Combatant[]
+  encounter: Encounter
   dispatch: Dispatch<Action>
 }
 
-export function GroupsPanel({ groups, combatants, dispatch }: Props) {
+export function GroupsPanel({ groups, encounter, dispatch }: Props) {
+  const { combatants, usedNumbers } = encounter
   const [name, setName] = useState('')
   const [notice, setNotice] = useState<Notice>(null)
   const id = useId()
@@ -49,7 +50,7 @@ export function GroupsPanel({ groups, combatants, dispatch }: Props) {
   }
 
   function handleAdd(g: Group) {
-    const { toAdd, renames } = planGroupAdd(g.members, combatants)
+    const { toAdd, renames } = planGroupAdd(g.members, combatants, usedNumbers)
     if (toAdd.length === 0) {
       setNotice({ kind: 'success', text: `Everyone in ${g.name} is already here.` })
       return
