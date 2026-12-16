@@ -64,7 +64,7 @@ describe('App', () => {
     // Everyone is already here: nothing is added, and the user is told.
     await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
     expect(rowNames()).toHaveLength(2)
-    expect(screen.getByText('Everyone in The Party is already here.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Everyone in The Party is already here.')); await user.click(screen.getByRole('button', { name: 'Add group The Party' })); expect(screen.getByRole('status')).toBeEmptyDOMElement(); await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Everyone in The Party is already here.'))
 
     // Remove one by mistake: only that one comes back.
     await user.click(screen.getByRole('button', { name: /remove wizard/i }))
@@ -119,7 +119,7 @@ describe('Group export/import', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('not valid JSON'))
     // The previous success message is cleared, so only the current outcome is shown.
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement(); await user.upload(screen.getByLabelText('Import groups'), new File(['{oops'], 'bad.json', { type: 'application/json' })); await waitFor(() => expect(screen.getByRole('alert')).toBeEmptyDOMElement()); await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('not valid JSON'))
     expect(screen.getByRole('button', { name: 'Add group Goblins' })).toBeInTheDocument()
   })
 
