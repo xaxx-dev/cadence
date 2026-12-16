@@ -23,13 +23,14 @@ micro-managing it.
 
 ## 2. The harness files
 
-| File                              | What it is                                                                                                                                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE.md`                       | The agent's briefing. Read automatically at the start of every session (locally _and_ in GitHub Actions). Put stack, commands, architecture, and rules here.                                            |
-| `.claude/settings.json`           | Shared project settings. `permissions.allow` lists commands Claude may run without asking; `deny` blocks things outright (reading `.env`, force-push).                                                  |
-| `.claude/settings.local.json`     | _Your_ personal overrides. Git-ignored, never committed.                                                                                                                                                |
-| `.claude/hooks/format-file.mjs`   | A **hook**: a script the harness runs automatically on an event. This one runs after every file edit and formats it with Prettier. Hooks are guaranteed; instructions in CLAUDE.md are only "requests". |
-| `.claude/skills/feature/SKILL.md` | A **skill**: a reusable, named workflow. Type `/feature add HP tracking` and Claude follows the branch → test → implement → verify → PR steps.                                                          |
+| File                               | What it is                                                                                                                                                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`                        | The agent's briefing. Read automatically at the start of every session (locally _and_ in GitHub Actions). Put stack, commands, architecture, and rules here.                                            |
+| `.claude/settings.json`            | Shared project settings. `permissions.allow` lists commands Claude may run without asking; `deny` blocks things outright (reading `.env`, force-push).                                                  |
+| `.claude/settings.local.json`      | _Your_ personal overrides. Git-ignored, never committed.                                                                                                                                                |
+| `.claude/hooks/format-file.mjs`    | A **hook**: a script the harness runs automatically on an event. This one runs after every file edit and formats it with Prettier. Hooks are guaranteed; instructions in CLAUDE.md are only "requests". |
+| `.claude/skills/feature/SKILL.md`  | A **skill**: a reusable, named workflow. Type `/feature add HP tracking` and Claude follows the branch → test → implement → verify → PR steps.                                                          |
+| `.claude/skills/grill-me/SKILL.md` | A skill to use _before_ `/feature`. Type `/grill-me <idea>` and Claude questions you until you agree on a plan. Only you can start it (`disable-model-invocation`).                                     |
 
 **Rule of thumb:** if you correct the agent twice about the same thing, write it down: as a rule in
 `CLAUDE.md`, or as a hook if it must _always_ happen.
