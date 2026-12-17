@@ -5,7 +5,7 @@ import { TurnControls } from './components/TurnControls'
 import { useAppState } from './state/useAppState'
 
 export default function App() {
-  const [state, dispatch] = useAppState()
+  const { state, dispatch, canUndo } = useAppState()
   const { encounter, groups } = state
 
   return (
@@ -18,7 +18,7 @@ export default function App() {
       <main className="app__main">
         <section className="panel panel--tracker" aria-labelledby="tracker-heading">
           <h2 id="tracker-heading">Initiative</h2>
-          <TurnControls encounter={encounter} dispatch={dispatch} />
+          <TurnControls encounter={encounter} canUndo={canUndo} dispatch={dispatch} />
           <InitiativeList encounter={encounter} dispatch={dispatch} />
         </section>
 

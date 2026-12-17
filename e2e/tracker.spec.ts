@@ -80,3 +80,30 @@ test('export groups to a file and import them back', async ({ page }, testInfo) 
   await page.getByLabel('Import groups').setInputFiles(file)
   await expect(page.getByText('No new groups. Skipped 1 duplicate.')).toBeVisible()
 })
+
+test('undo a mis-tap, also with the keyboard', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.goto('/')
+  const undo = page.getByRole('button', { name: /undo/i })
+  await expect(undo).toBeDisabled()
+  await addCombatant(page, 'Rogue', '18')
+  await addCombatant(page, 'Goblin', '7')
+  await page.getByRole('button', { name: /start/i }).click()
+
+  await page.getByRole('button', { name: 'Remove Rogue' }).click()
+  await expect(rows(page)).toHaveCount(1)
+  await undo.click()
+  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).first()).toContainText('Rogue')
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect(rows(page)).toHaveCount(0)
+  await undo.focus()
+  await page.keyboard.press('Enter')
+  await expect(rows(page)).toHaveCount(2)
+
+  // The extra button must not make the page scroll sideways on a phone.
+  const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
+  expect(overflow).toBeLessThanOrEqual(0)
+})

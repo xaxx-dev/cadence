@@ -18,6 +18,8 @@ are a planned target, so everything must work with touch and at narrow widths.
   - `dice.ts` – parses/rolls formulas like `1d20+3`. RNG is injectable for tests.
   - `encounter.ts` – `appReducer`: **every** state change goes through it. The reducer must stay pure:
     randomness (dice rolls, ids) happens _before_ dispatch (see `createCombatants`, `rollFor`).
+  - `history.ts` – `historyReducer`: wraps `appReducer` to add Undo for the encounter (not groups). Memory only,
+    never saved.
   - `types.ts` – `AppState`, `Combatant`, `Group`, ...
 - `src/state/` – `useAppState` hook + localStorage persistence. Users have real saved data: if you change the
   shape of `AppState`, bump the storage version in `storage.ts` and handle old data (never silently wipe it).
