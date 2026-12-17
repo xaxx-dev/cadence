@@ -136,6 +136,83 @@ describe('App', () => {
   })
 })
 
+describe('Undo', () => {
+  const undoButton = () => screen.getByRole('button', { name: /undo/i })
+  const initiativeOf = (name: string) => screen.getByLabelText(`Initiative for ${name}`)
+
+  /** Alice (20), Bob (15) and Cara (10), in round 2 on Bob's turn. */
+  async function startFight(user: ReturnType<typeof userEvent.setup>) {
+    await addCombatant(user, 'Alice', '20')
+    await addCombatant(user, 'Bob', '15')
+    await addCombatant(user, 'Cara', '10')
+    await user.click(screen.getByRole('button', { name: /start/i }))
+    for (let i = 0; i < 4; i++) await user.click(screen.getByRole('button', { name: /next/i }))
+    expectFight()
+  }
+
+  function expectFight() {
+    expect(rowNames()).toEqual(['Alice', 'Bob', 'Cara'])
+    expect(screen.getByText('Round 2')).toBeInTheDocument()
+    expect(screen.getByText('Bob’s turn')).toBeInTheDocument()
+  }
+
+  it('brings back a removed combatant, in place and with the turn', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(undoButton()).toBeDisabled()
+    await startFight(user)
+
+    await user.click(screen.getByRole('button', { name: 'Remove Bob' }))
+    expect(rowNames()).toEqual(['Alice', 'Cara'])
+    await user.click(undoButton())
+    expectFight()
+  })
+
+  it('reverses Roll all, after typing that took one step', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startFight(user)
+    await user.clear(initiativeOf('Cara'))
+    await user.type(initiativeOf('Cara'), '25')
+
+    // Formulas are plain numbers, so Roll all puts Cara back on 10 and restarts the fight.
+    await user.click(screen.getByRole('button', { name: /roll all/i }))
+    expect(screen.getByText('Round 1')).toBeInTheDocument()
+    expect(initiativeOf('Cara')).toHaveValue(10)
+
+    await user.click(undoButton())
+    expectFight()
+    expect(initiativeOf('Cara')).toHaveValue(25)
+    await user.click(undoButton())
+    expectFight()
+    expect(initiativeOf('Cara')).toHaveValue(10)
+  })
+
+  it('reverses Clear, which still asks first', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+    await startFight(user)
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(screen.queryAllByTestId('combatant-row')).toHaveLength(0)
+
+    await user.click(undoButton())
+    expectFight()
+  })
+
+  it('keeps the fight but forgets the history after a reload', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<App />)
+    await startFight(user)
+    unmount()
+    render(<App />)
+    expectFight()
+    expect(undoButton()).toBeDisabled()
+  })
+})
+
 describe('Group export/import', () => {
   const groupsFile = (groups: unknown[]) =>
     new File([JSON.stringify({ format: 'cadence-groups', version: 1, groups })], 'groups.json', {

@@ -12,12 +12,18 @@ are a planned target, so everything must work with touch and at narrow widths.
 - `npm run check` – lint + format check + unit tests + typecheck/build. **Run this before saying work is done.**
 - `npm run format` – auto-format with Prettier
 
+On Windows, run tests from a path with a capital drive letter (`C:`, not `c:`). In Git Bash, from the repo root, put
+`cd "$(pwd -W)" && ` before the test command, in the same call. From `c:\...` (how the shell often starts) every
+suite fails with "Vitest failed to find the runner". That error means the wrong path, not broken tests.
+
 ## Architecture
 
 - `src/domain/` – pure TypeScript, no React, no I/O.
   - `dice.ts` – parses/rolls formulas like `1d20+3`. RNG is injectable for tests.
   - `encounter.ts` – `appReducer`: **every** state change goes through it. The reducer must stay pure:
     randomness (dice rolls, ids) happens _before_ dispatch (see `createCombatants`, `rollFor`).
+  - `history.ts` – `historyReducer`: wraps `appReducer` to add Undo for the encounter (not groups). Memory only,
+    never saved.
   - `types.ts` – `AppState`, `Combatant`, `Group`, ...
 - `src/state/` – `useAppState` hook + localStorage persistence. Users have real saved data: if you change the
   shape of `AppState`, bump the storage version in `storage.ts` and handle old data (never silently wipe it).

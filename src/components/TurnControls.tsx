@@ -1,13 +1,15 @@
 import type { Dispatch } from 'react'
-import { rollFor, type Action } from '../domain/encounter'
+import { rollFor } from '../domain/encounter'
+import type { HistoryAction } from '../domain/history'
 import type { Encounter } from '../domain/types'
 
 interface Props {
   encounter: Encounter
-  dispatch: Dispatch<Action>
+  canUndo: boolean
+  dispatch: Dispatch<HistoryAction>
 }
 
-export function TurnControls({ encounter, dispatch }: Props) {
+export function TurnControls({ encounter, canUndo, dispatch }: Props) {
   const { combatants, activeId, round } = encounter
   const active = combatants.find((c) => c.id === activeId)
   const empty = combatants.length === 0
@@ -35,6 +37,14 @@ export function TurnControls({ encounter, dispatch }: Props) {
       </div>
 
       <div className="button-row button-row--secondary">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'undo' })}
+          disabled={!canUndo}
+          title="Undo the last change to the fight"
+        >
+          ↶ Undo
+        </button>
         <button
           type="button"
           onClick={() => dispatch({ type: 'applyRolls', rolls: rollFor(combatants), startCombat: true })}
