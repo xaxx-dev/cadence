@@ -12,6 +12,10 @@ are a planned target, so everything must work with touch and at narrow widths.
 - `npm run check` – lint + format check + unit tests + typecheck/build. **Run this before saying work is done.**
 - `npm run format` – auto-format with Prettier
 
+On Windows, run tests from the path with a capital drive letter: `cd "C:/Users/Xaxx/Code/cadence"` first, in the
+same command. From `c:\...` (lower case, how the shell often starts) every suite fails with "Vitest failed to find
+the runner". That error means the wrong path, not broken tests.
+
 ## Architecture
 
 - `src/domain/` – pure TypeScript, no React, no I/O.
