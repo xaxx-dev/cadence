@@ -251,8 +251,20 @@ input[aria-invalid='true'] {
   flex: 0 1 auto;
 }
 
+/* ---- Initiative or spotlight ---- */
+.style-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.style-switch > button {
+  flex: 1 1 0;
+}
+
 /* ---- Initiative list ---- */
 .list {
+  --lead: 64px; /* width of the initiative field */
   list-style: none;
   margin: 0;
   padding: 0;
@@ -261,9 +273,13 @@ input[aria-invalid='true'] {
   container-type: inline-size; /* rows adapt to the list's width, see the end of this file */
 }
 
+.list--spotlight {
+  --lead: 100px; /* width of the Spotlight button */
+}
+
 .row {
   display: grid;
-  grid-template-columns: auto 64px minmax(0, 1fr) auto;
+  grid-template-columns: auto var(--lead) minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
@@ -317,6 +333,17 @@ input[aria-invalid='true'] {
   font-size: 1.25rem;
   font-weight: 700;
   padding: 4px;
+}
+
+.row__spotlight {
+  padding: 8px 4px;
+  font-weight: 600;
+}
+
+.row__gm {
+  text-align: center;
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
 .row__info {
@@ -714,7 +741,7 @@ input[aria-invalid='true'] {
 
 /* ---- Player colour on initiative rows ---- */
 .row:has(.row__player) {
-  grid-template-columns: auto 64px minmax(0, 1fr) auto auto;
+  grid-template-columns: auto var(--lead) minmax(0, 1fr) auto auto;
 }
 
 .row--played.row--active {
@@ -776,7 +803,7 @@ input[aria-invalid='true'] {
  */
 @container (max-width: 640px) {
   .row:has(.row__player) {
-    grid-template-columns: auto 64px minmax(0, 1fr) auto;
+    grid-template-columns: auto var(--lead) minmax(0, 1fr) auto;
   }
 
   .row:has(.row__player) .row__info {
@@ -809,6 +836,23 @@ input[aria-invalid='true'] {
   .row__actions {
     grid-column: 4;
     grid-row: 2;
+  }
+}
+
+/* Small phones: the Spotlight button is wider than the initiative field, so the buttons share its leftover space. */
+@container (max-width: 330px) {
+  .list--spotlight .row {
+    --lead: 88px;
+    column-gap: 6px;
+  }
+
+  .list--spotlight .row .row__player {
+    grid-column: 1 / 3;
+  }
+
+  .list--spotlight .row .row__actions {
+    grid-column: 3 / -1;
+    justify-self: end;
   }
 }
 

@@ -3,6 +3,7 @@ import { activeCombatant, rollFor } from '../domain/encounter'
 import type { HistoryAction } from '../domain/history'
 import { playerFor } from '../domain/players'
 import type { Encounter, Player } from '../domain/types'
+import { ClearButton, UndoButton } from './FightButtons'
 
 interface Props {
   encounter: Encounter
@@ -53,14 +54,7 @@ export function TurnControls({ encounter, players, canUndo, dispatch }: Props) {
       </div>
 
       <div className="button-row button-row--secondary">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'undo' })}
-          disabled={!canUndo}
-          title="Undo the last change to the fight"
-        >
-          ↶ Undo
-        </button>
+        <UndoButton disabled={!canUndo} dispatch={dispatch} />
         <button
           type="button"
           onClick={() => dispatch({ type: 'applyRolls', rolls: rollFor(combatants), startCombat: true })}
@@ -77,16 +71,7 @@ export function TurnControls({ encounter, players, canUndo, dispatch }: Props) {
         >
           ⇅ Sort
         </button>
-        <button
-          type="button"
-          className="danger"
-          onClick={() => {
-            if (window.confirm('Remove everyone from the encounter?')) dispatch({ type: 'clear' })
-          }}
-          disabled={empty}
-        >
-          Clear
-        </button>
+        <ClearButton disabled={empty} dispatch={dispatch} />
       </div>
     </div>
   )

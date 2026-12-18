@@ -1,12 +1,14 @@
 import { useId, useState, type Dispatch, type FormEvent } from 'react'
 import { activeCombatant, type Action } from '../domain/encounter'
 import { initials, nextPlayerColor, onDeckId, playerFor } from '../domain/players'
-import type { Encounter, Player } from '../domain/types'
+import { GM, spotlightHolder } from '../domain/spotlight'
+import type { Encounter, Player, TurnStyle } from '../domain/types'
 import { playerStyle } from './playerStyle'
 
 interface Props {
   players: Player[]
   encounter: Encounter
+  turnStyle: TurnStyle
   dispatch: Dispatch<Action>
 }
 
@@ -14,15 +16,17 @@ interface Props {
  * "At the table": the players in seating order, left to right as the GM sees them, so a glance at the
  * highlighted card says which way to look. Arrange mode moves people to match where they actually sat.
  */
-export function PlayersPanel({ players, encounter, dispatch }: Props) {
+export function PlayersPanel({ players, encounter, turnStyle, dispatch }: Props) {
   const [name, setName] = useState('')
   const [arranging, setArranging] = useState(false)
   const id = useId()
 
   const { combatants } = encounter
-  const active = activeCombatant(encounter)
-  const nowId = active ? playerFor(active, players)?.id : undefined
-  const deckId = onDeckId(encounter, players)
+  const spotlight = turnStyle === 'spotlight'
+  const active = spotlight ? spotlightHolder(encounter) : activeCombatant(encounter)
+  const nowId = active && active !== GM ? playerFor(active, players)?.id : undefined
+  // Without a turn order, nobody is next.
+  const deckId = spotlight ? null : onDeckId(encounter, players)
   const deck = combatants.find((c) => c.id === deckId)
   const deckPlayerId = deck ? playerFor(deck, players)?.id : undefined
 

@@ -68,11 +68,21 @@ export interface Encounter {
   round: number
   /** One entry per monster base name seen this fight. Empty again once no monsters are left. */
   usedNumbers: UsedNumbers[]
+  /**
+   * Spotlight mode: who has gone this scene, oldest first, as combatant ids or `GM` (see spotlight.ts).
+   * The last one has the spotlight now. Separate from `activeId`, so each mode keeps its own place.
+   */
+  spotlight: string[]
 }
+
+/** 'initiative': a fixed order, by dice. 'spotlight': no order, anyone can go next. */
+export type TurnStyle = 'initiative' | 'spotlight'
 
 export interface AppState {
   encounter: Encounter
   groups: Group[]
   /** Seating order, left to right as the GM sees the table. Kept when the fight is cleared. */
   players: Player[]
+  /** Kept when the fight is cleared, and not undone with it. */
+  turnStyle: TurnStyle
 }

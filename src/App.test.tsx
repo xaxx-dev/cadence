@@ -646,3 +646,119 @@ describe('sharing one roll', () => {
     expect(screen.getAllByText(/shared by 3/)).toHaveLength(3)
   })
 })
+
+describe('spotlight mode', () => {
+  type User = ReturnType<typeof userEvent.setup>
+  const click = (user: User, name: string) => user.click(screen.getByRole('button', { name }))
+  const row = (name: string) =>
+    screen.getAllByTestId('combatant-row').find((r) => r.querySelector('.row__name')?.textContent === name)!
+
+  /** Sam at the table; Rogue (played by Sam), Wizard and a Goblin, added in initiative mode, then switched. */
+  async function startScene(user: User) {
+    await user.type(screen.getByLabelText('Add players, starting on your left'), 'Sam')
+    await click(user, 'Seat')
+    await addCombatant(user, 'Rogue', '18')
+    await addCombatant(user, 'Wizard', '12')
+    await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
+    await addCombatant(user, 'Goblin', '7')
+    await user.selectOptions(screen.getByLabelText('Played by, for Rogue'), 'Sam')
+    await click(user, 'Spotlight')
+  }
+
+  it('passes the spotlight in any order, with a GM turn in between, and counts turns', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startScene(user)
+    expect(screen.getByText('The spotlight is open')).toBeInTheDocument()
+
+    await click(user, 'Give Wizard the spotlight')
+    expect(screen.getByText('Wizard has the spotlight')).toBeInTheDocument()
+    expect(row('Wizard')).toHaveAttribute('aria-current', 'step')
+
+    await click(user, 'Give Rogue the spotlight')
+    expect(screen.getByText('played by Sam')).toBeInTheDocument()
+    expect(screen.getByText('Your turn')).toBeInTheDocument()
+    expect(within(row('Wizard')).getByText('Went last')).toBeInTheDocument()
+
+    await click(user, 'Give the GM the spotlight')
+    expect(screen.getByText('The GM has the spotlight')).toBeInTheDocument()
+    expect(screen.queryByText('Your turn')).not.toBeInTheDocument()
+    expect(within(row('Rogue')).getByText('Went last')).toBeInTheDocument()
+
+    await click(user, 'Give Rogue the spotlight')
+    await click(user, 'Rogue goes again')
+    expect(within(row('Rogue')).getByText('3 turns')).toBeInTheDocument()
+    expect(within(row('Wizard')).getByText('1 turn')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /undo/i }))
+    expect(within(row('Rogue')).getByText('2 turns')).toBeInTheDocument()
+
+    await click(user, 'New scene')
+    expect(screen.getByText('The spotlight is open')).toBeInTheDocument()
+    expect(screen.getAllByText('No turns yet')).toHaveLength(2)
+  })
+
+  it('hides initiative, and gives monsters no turn of their own', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startScene(user)
+    expect(screen.queryByRole('button', { name: /roll|sort|next|prev|start/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: /initiative/i })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Initiative roll')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Roll initiative now')).not.toBeInTheDocument()
+    expect(screen.queryByText('On deck')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Give Goblin the spotlight' })).not.toBeInTheDocument()
+
+    await click(user, 'Edit Wizard')
+    expect(screen.queryByLabelText('Initiative roll')).not.toBeInTheDocument()
+  })
+
+  it('adds people without rolling, at the end of the list, even after a half-typed formula', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startScene(user)
+    await user.type(screen.getByLabelText('Save current list as a group'), 'Everyone')
+    await click(user, 'Save')
+    await click(user, 'Remove Rogue')
+    await click(user, 'Add group Everyone')
+    expect(rowNames()).toEqual(['Wizard', 'Goblin 1', 'Rogue', 'Goblin 2'])
+
+    await click(user, 'Initiative')
+    expect(screen.getByLabelText('Initiative for Rogue')).toHaveValue(null)
+    expect(screen.getByLabelText('Initiative for Wizard')).toHaveValue(12)
+    await user.type(screen.getByLabelText('Initiative roll'), 'zzz')
+    await click(user, 'Spotlight')
+    await user.type(screen.getByLabelText('Name'), 'Ogre')
+    await click(user, 'Add')
+    expect(rowNames().at(-1)).toBe('Ogre')
+  })
+
+  it('someone who is out cannot take the spotlight', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startScene(user)
+    await click(user, 'Give Wizard the spotlight')
+    await click(user, 'Take Wizard out of the fight')
+    expect(screen.getByText('The spotlight is open')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Give Wizard the spotlight' })).toBeDisabled()
+  })
+
+  it('remembers the mode and turns after a reload, and gives the initiative fight back unchanged', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<App />)
+    await startScene(user)
+    await click(user, 'Initiative')
+    await user.click(screen.getByRole('button', { name: /start/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await click(user, 'Spotlight')
+    await click(user, 'Give Rogue the spotlight')
+    unmount()
+    render(<App />)
+    expect(screen.getByText('Rogue has the spotlight')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Spotlight' })).toHaveAttribute('aria-pressed', 'true')
+
+    await click(user, 'Initiative')
+    expect(screen.getByText('Wizard’s turn')).toBeInTheDocument()
+    expect(rowNames()).toEqual(['Rogue', 'Wizard', 'Goblin'])
+  })
+})

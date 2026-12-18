@@ -12,20 +12,25 @@ import type { Dispatch } from 'react'
 import { activeCombatant, rollFor, type Action } from '../domain/encounter'
 import { onDeckId, playerFor } from '../domain/players'
 import { sharingWith } from '../domain/sharedRoll'
-import type { Encounter, Player } from '../domain/types'
+import { GM, spotlightHolder, turnsTaken, wentLastId } from '../domain/spotlight'
+import type { Encounter, Player, TurnStyle } from '../domain/types'
 import { CombatantRow } from './CombatantRow'
 import { dragAnnouncements } from './dragAnnouncements'
 
 interface Props {
   encounter: Encounter
   players: Player[]
+  turnStyle: TurnStyle
   dispatch: Dispatch<Action>
 }
 
-export function InitiativeList({ encounter, players, dispatch }: Props) {
+export function InitiativeList({ encounter, players, turnStyle, dispatch }: Props) {
   const { combatants } = encounter
-  const activeId = activeCombatant(encounter)?.id
-  const deckId = onDeckId(encounter, players)
+  const spotlight = turnStyle === 'spotlight'
+  const active = spotlight ? spotlightHolder(encounter) : activeCombatant(encounter)
+  const activeId = active === GM ? undefined : active?.id
+  const deckId = spotlight ? null : onDeckId(encounter, players)
+  const lastId = spotlight ? wentLastId(encounter) : undefined
 
   const sensors = useSensors(
     // A few pixels of movement before a drag starts, so taps/clicks still work (incl. touch).
@@ -52,7 +57,10 @@ export function InitiativeList({ encounter, players, dispatch }: Props) {
       accessibility={{ announcements: dragAnnouncements(combatants) }}
     >
       <SortableContext items={combatants.map((c) => c.id)} strategy={verticalListSortingStrategy}>
-        <ol className="list" aria-label="Turn order">
+        <ol
+          className={spotlight ? 'list list--spotlight' : 'list'}
+          aria-label={spotlight ? 'In this scene' : 'Turn order'}
+        >
           {combatants.map((c) => (
             <CombatantRow
               key={c.id}
@@ -60,6 +68,15 @@ export function InitiativeList({ encounter, players, dispatch }: Props) {
               active={c.id === activeId}
               sharedBy={sharingWith(c, combatants).length}
               onDeck={c.id === deckId}
+              spotlight={
+                spotlight
+                  ? {
+                      turns: turnsTaken(encounter, c.id),
+                      wentLast: c.id === lastId,
+                      onGive: () => dispatch({ type: 'giveSpotlight', to: c.id }),
+                    }
+                  : undefined
+              }
               players={players}
               player={playerFor(c, players)}
               onSetPlayer={(playerId) => dispatch({ type: 'setPlayer', combatantId: c.id, playerId })}

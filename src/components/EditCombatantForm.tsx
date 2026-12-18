@@ -6,12 +6,14 @@ interface Props {
   combatant: Combatant
   /** How many combatants have the same initiative roll, including this one. */
   sharedBy: number
+  /** Off in spotlight mode: the formula is kept, but not shown. */
+  showFormula: boolean
   onSave: (changes: CombatantTemplate) => void
   onCancel: () => void
 }
 
 /** Edits a copy of the combatant: nothing changes in the fight until Save. */
-export function EditCombatantForm({ combatant, sharedBy, onSave, onCancel }: Props) {
+export function EditCombatantForm({ combatant, sharedBy, showFormula, onSave, onCancel }: Props) {
   const [name, setName] = useState(combatant.name)
   const [kind, setKind] = useState<CombatantKind>(combatant.kind)
   const [formula, setFormula] = useState(combatant.formula)
@@ -58,16 +60,18 @@ export function EditCombatantForm({ combatant, sharedBy, onSave, onCancel }: Pro
       )}
 
       <div className="row__edit-grid">
-        <div>
-          <label htmlFor={`${id}-formula`}>Initiative roll</label>
-          <input
-            id={`${id}-formula`}
-            value={formula}
-            onChange={(e) => setFormula(e.target.value)}
-            aria-invalid={!formulaValid}
-            aria-describedby={`${id}-formula-help`}
-          />
-        </div>
+        {showFormula && (
+          <div>
+            <label htmlFor={`${id}-formula`}>Initiative roll</label>
+            <input
+              id={`${id}-formula`}
+              value={formula}
+              onChange={(e) => setFormula(e.target.value)}
+              aria-invalid={!formulaValid}
+              aria-describedby={`${id}-formula-help`}
+            />
+          </div>
+        )}
         <div>
           <label htmlFor={`${id}-kind`}>Type</label>
           <select id={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value as CombatantKind)}>
@@ -77,9 +81,11 @@ export function EditCombatantForm({ combatant, sharedBy, onSave, onCancel }: Pro
           </select>
         </div>
       </div>
-      <small id={`${id}-formula-help`} className={formulaValid ? 'help' : 'help help--error'}>
-        {formulaValid ? formulaHelp : 'Not a valid dice formula'}
-      </small>
+      {showFormula && (
+        <small id={`${id}-formula-help`} className={formulaValid ? 'help' : 'help help--error'}>
+          {formulaValid ? formulaHelp : 'Not a valid dice formula'}
+        </small>
+      )}
 
       <div className="button-row">
         <button type="submit" className="primary" disabled={!canSave}>

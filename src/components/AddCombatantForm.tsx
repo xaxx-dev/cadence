@@ -2,19 +2,21 @@ import { useId, useState, type Dispatch, type FormEvent } from 'react'
 import { isValidFormula } from '../domain/dice'
 import { createCombatants, type Action } from '../domain/encounter'
 import { planFormAdd } from '../domain/formAdd'
-import type { CombatantKind, Encounter, Player } from '../domain/types'
+import type { CombatantKind, Encounter, Player, TurnStyle } from '../domain/types'
 
 interface Props {
   encounter: Encounter
   players: Player[]
+  turnStyle: TurnStyle
   dispatch: Dispatch<Action>
 }
 
 const MAX_COUNT = 50
+const DEFAULT_FORMULA = '1d20'
 
-export function AddCombatantForm({ encounter, players, dispatch }: Props) {
+export function AddCombatantForm({ encounter, players, turnStyle, dispatch }: Props) {
   const [name, setName] = useState('')
-  const [formula, setFormula] = useState('1d20')
+  const [formula, setFormula] = useState(DEFAULT_FORMULA)
   const [kind, setKind] = useState<CombatantKind>('pc')
   const [count, setCount] = useState(1)
   const [autoRoll, setAutoRoll] = useState(true)
@@ -29,8 +31,9 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
   // A player who has left since being picked counts as no pick.
   const chosen = showPicker && players.some((p) => p.id === playerId) ? playerId : undefined
 
+  const rolls = turnStyle === 'initiative'
   const formulaValid = isValidFormula(formula)
-  const canSubmit = name.trim() !== '' && formulaValid && count >= 1 && count <= MAX_COUNT
+  const canSubmit = name.trim() !== '' && (formulaValid || !rolls) && count >= 1 && count <= MAX_COUNT
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -38,11 +41,12 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
     const template = {
       name: name.trim(),
       kind,
-      formula: formula.trim(),
-      ...(rollOnce && count > 1 && { sharedRoll: 'new' }),
+      // Spotlight mode hides the formula, so a mistake in it must not block adding.
+      formula: formulaValid ? formula.trim() : DEFAULT_FORMULA,
+      ...(rolls && rollOnce && count > 1 && { sharedRoll: 'new' }),
     }
     const { toAdd, renames } = planFormAdd(template, count, encounter.combatants, encounter.usedNumbers)
-    const combatants = createCombatants(toAdd, { roll: autoRoll }).map((c) =>
+    const combatants = createCombatants(toAdd, { roll: rolls && autoRoll }).map((c) =>
       chosen ? { ...c, playerId: chosen } : c,
     )
     dispatch({ type: 'addCombatants', combatants, renames })
@@ -62,17 +66,19 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
       />
 
       <div className="form__grid">
-        <div>
-          <label htmlFor={`${id}-formula`}>Initiative roll</label>
-          <input
-            id={`${id}-formula`}
-            value={formula}
-            onChange={(e) => setFormula(e.target.value)}
-            placeholder="1d20+2"
-            aria-invalid={!formulaValid}
-            aria-describedby={`${id}-formula-help`}
-          />
-        </div>
+        {rolls && (
+          <div>
+            <label htmlFor={`${id}-formula`}>Initiative roll</label>
+            <input
+              id={`${id}-formula`}
+              value={formula}
+              onChange={(e) => setFormula(e.target.value)}
+              placeholder="1d20+2"
+              aria-invalid={!formulaValid}
+              aria-describedby={`${id}-formula-help`}
+            />
+          </div>
+        )}
         <div>
           <label htmlFor={`${id}-count`}>Count</label>
           <input
@@ -85,9 +91,11 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
           />
         </div>
       </div>
-      <small id={`${id}-formula-help`} className={formulaValid ? 'help' : 'help help--error'}>
-        {formulaValid ? 'Dice like 1d20+3, 2d6, d20-1' : 'Not a valid dice formula'}
-      </small>
+      {rolls && (
+        <small id={`${id}-formula-help`} className={formulaValid ? 'help' : 'help help--error'}>
+          {formulaValid ? 'Dice like 1d20+3, 2d6, d20-1' : 'Not a valid dice formula'}
+        </small>
+      )}
 
       <label htmlFor={`${id}-kind`}>Type</label>
       <select id={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value as CombatantKind)}>
@@ -110,11 +118,13 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
         </>
       )}
 
-      <label className="checkbox">
-        <input type="checkbox" checked={autoRoll} onChange={(e) => setAutoRoll(e.target.checked)} />
-        Roll initiative now
-      </label>
-      {count > 1 && (
+      {rolls && (
+        <label className="checkbox">
+          <input type="checkbox" checked={autoRoll} onChange={(e) => setAutoRoll(e.target.checked)} />
+          Roll initiative now
+        </label>
+      )}
+      {rolls && count > 1 && (
         <label className="checkbox">
           <input type="checkbox" checked={rollOnce} onChange={(e) => setRollOnce(e.target.checked)} />
           Roll once for all
