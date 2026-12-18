@@ -1,6 +1,8 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { Combatant, CombatantKind } from '../domain/types'
+import { initials } from '../domain/players'
+import type { Combatant, CombatantKind, Player } from '../domain/types'
+import { playerStyle } from './playerStyle'
 
 const KIND_LABEL: Record<CombatantKind, string> = {
   pc: 'PC',
@@ -11,22 +13,41 @@ const KIND_LABEL: Record<CombatantKind, string> = {
 interface Props {
   combatant: Combatant
   active: boolean
+  /** Next up among the players: gets a softer highlight so they can get ready. */
+  onDeck: boolean
+  /** Everyone at the table, for the Played by picker. */
+  players: Player[]
+  /** Who plays this combatant, if they are still at the table. */
+  player: Player | undefined
+  onSetPlayer: (playerId: string | null) => void
   onReroll: () => void
   onRemove: () => void
   onSetInitiative: (value: number | null) => void
 }
 
-export function CombatantRow({ combatant, active, onReroll, onRemove, onSetInitiative }: Props) {
+export function CombatantRow(props: Props) {
+  const { combatant, active, onDeck, players, player, onSetPlayer, onReroll, onRemove, onSetInitiative } =
+    props
   const { name, kind, formula, initiative, rollDetail } = combatant
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: combatant.id })
 
-  const classes = ['row', active && 'row--active', isDragging && 'row--dragging'].filter(Boolean).join(' ')
+  const classes = [
+    'row',
+    active && 'row--active',
+    onDeck && 'row--deck',
+    player && 'row--played',
+    isDragging && 'row--dragging',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  // A PC always offers the picker once anyone is seated; others only if someone already plays them.
+  const showPicker = players.length > 0 && (kind === 'pc' || player !== undefined)
 
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Transform.toString(transform), transition, ...playerStyle(player) }}
       className={classes}
       aria-current={active ? 'step' : undefined}
       data-testid="combatant-row"
@@ -59,9 +80,30 @@ export function CombatantRow({ combatant, active, onReroll, onRemove, onSetIniti
         <div className="row__title">
           <span className="row__name">{name}</span>
           <span className={`badge badge--${kind}`}>{KIND_LABEL[kind]}</span>
+          {onDeck && <span className="row__deck">On deck</span>}
         </div>
         <div className="row__detail">{rollDetail ?? formula}</div>
       </div>
+
+      {showPicker && (
+        <div className={player ? 'row__player' : 'row__player row__player--none'}>
+          <span className="avatar avatar--small" aria-hidden="true">
+            {player ? initials(player.name) : '?'}
+          </span>
+          <select
+            aria-label={`Played by, for ${name}`}
+            value={player?.id ?? ''}
+            onChange={(e) => onSetPlayer(e.target.value === '' ? null : e.target.value)}
+          >
+            <option value="">Unassigned</option>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="row__actions">
         <button

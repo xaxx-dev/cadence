@@ -484,3 +484,263 @@ input[aria-invalid='true'] {
 .notice:empty {
   margin: 0;
 }
+
+/* ---- Players at the table ---- */
+.panel--table {
+  grid-column: 1 / -1;
+}
+
+.at-table {
+  display: grid;
+  gap: 10px;
+}
+
+.at-table__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.at-table__hint {
+  margin: 0;
+  flex: 1 1 200px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.at-table__compass {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.at-table__line {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.seat {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.seat--now {
+  border-color: var(--player);
+  background: color-mix(in srgb, var(--player) 18%, var(--surface));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--player) 25%, transparent);
+}
+
+.seat--deck {
+  border-style: dashed;
+  border-color: var(--player);
+}
+
+.at-table--arranging .seat:not(.seat--add, .seat--now, .seat--deck) {
+  border-style: dashed;
+}
+
+.seat--add {
+  border-style: dashed;
+  background: transparent;
+}
+
+.seat__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 6px;
+  min-height: 22px;
+}
+
+.seat__number {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.seat__tag {
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.seat__tag--now {
+  background: var(--player);
+  color: #141215;
+}
+
+.seat__tag--deck {
+  border: 1px solid var(--player);
+}
+
+.seat__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.seat__names {
+  display: grid;
+  min-width: 0;
+}
+
+.seat__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.seat__plays {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.seat__plays--none {
+  color: var(--danger);
+}
+
+.seat__moves {
+  display: flex;
+  gap: 6px;
+}
+
+.seat__moves > button:not(.icon-btn) {
+  flex: 1;
+}
+
+.seat__form {
+  display: grid;
+  gap: 6px;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  background: var(--player, var(--surface-2));
+  color: #141215;
+}
+
+.avatar--small {
+  width: 28px;
+  height: 28px;
+  font-size: 0.7rem;
+}
+
+/* ---- Player colour on initiative rows ---- */
+.row:has(.row__player) {
+  grid-template-columns: auto 64px minmax(0, 1fr) auto auto;
+}
+
+.row--played.row--active {
+  background: color-mix(in srgb, var(--player) 18%, var(--surface));
+  border-color: var(--player);
+  box-shadow: inset 4px 0 0 var(--player);
+}
+
+.row--deck {
+  border-style: dashed;
+  border-color: var(--player, var(--border));
+}
+
+.row__deck {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.row__player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row__player select {
+  width: 140px;
+  border-color: var(--player);
+}
+
+.row__player--none .avatar {
+  background: transparent;
+  border: 2px dashed var(--danger);
+  color: var(--danger);
+}
+
+.row__player--none select {
+  border-style: dashed;
+  border-color: var(--danger);
+}
+
+.status__player {
+  color: var(--text-muted);
+}
+
+/* On a phone the picker gets its own line under the name, and seats sit two to a row. */
+@media (max-width: 520px) {
+  .seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .row:has(.row__player) {
+    grid-template-columns: auto 64px minmax(0, 1fr) auto;
+  }
+
+  .row__player {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .row__player select {
+    flex: 1;
+    width: auto;
+  }
+}
+
+.seat__form .form__row {
+  flex-wrap: wrap;
+}
+
+.seat__form input {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+
+.seat__form button {
+  flex: 1 0 auto;
+}

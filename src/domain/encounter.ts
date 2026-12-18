@@ -6,11 +6,12 @@
  */
 import { cryptoRng, rollFormula, type RollResult, type Rng } from './dice'
 import { recordMonsters } from './numbering'
-import type { AppState, Combatant, CombatantTemplate, Encounter, Group } from './types'
+import type { AppState, Combatant, CombatantTemplate, Encounter, Group, Player } from './types'
 
 export const initialState: AppState = {
   encounter: { combatants: [], activeId: null, round: 1, usedNumbers: [] },
   groups: [],
+  players: [],
 }
 
 export type Action =
@@ -33,6 +34,14 @@ export type Action =
   | { type: 'deleteGroup'; id: string }
   /** Append already-merged groups (see mergeGroups in groupFile.ts). */
   | { type: 'importGroups'; groups: Group[] }
+  /** Seat a new player at the right-hand end of the table. */
+  | { type: 'addPlayer'; player: Player }
+  /** Remove a player; their characters stay in the fight, unlinked. */
+  | { type: 'removePlayer'; id: string }
+  /** Move a player one seat left (-1) or right (+1). */
+  | { type: 'movePlayer'; id: string; by: -1 | 1 }
+  /** Link a combatant to a player, or unlink it with null. */
+  | { type: 'setPlayer'; combatantId: string; playerId: string | null }
 
 /** Highest initiative first, unrolled (null) last. */
 export function compareInitiative(a: Combatant, b: Combatant): number {
@@ -63,6 +72,11 @@ function moveItem<T>(list: T[], from: number, to: number): T[] {
   const [item] = copy.splice(from, 1)
   copy.splice(to, 0, item)
   return copy
+}
+
+function unlink(c: Combatant): Combatant {
+  const { playerId: _unlinked, ...rest } = c
+  return rest
 }
 
 function withEncounter(state: AppState, encounter: Encounter): AppState {
@@ -162,6 +176,33 @@ export function appReducer(state: AppState, action: Action): AppState {
     case 'importGroups':
       if (action.groups.length === 0) return state
       return { ...state, groups: [...state.groups, ...action.groups] }
+
+    case 'addPlayer':
+      return { ...state, players: [...state.players, action.player] }
+
+    case 'removePlayer': {
+      if (!state.players.some((p) => p.id === action.id)) return state
+      const players = state.players.filter((p) => p.id !== action.id)
+      const linked = list.some((c) => c.playerId === action.id)
+      if (!linked) return { ...state, players }
+      const combatants = list.map((c) => (c.playerId === action.id ? unlink(c) : c))
+      return { ...state, players, encounter: { ...encounter, combatants } }
+    }
+
+    case 'movePlayer': {
+      const from = state.players.findIndex((p) => p.id === action.id)
+      const to = from + action.by
+      if (from === -1 || to < 0 || to >= state.players.length) return state
+      return { ...state, players: moveItem(state.players, from, to) }
+    }
+
+    case 'setPlayer': {
+      const combatants = list.map((c) => {
+        if (c.id !== action.combatantId) return c
+        return action.playerId === null ? unlink(c) : { ...c, playerId: action.playerId }
+      })
+      return withEncounter(state, { ...encounter, combatants })
+    }
   }
 }
 

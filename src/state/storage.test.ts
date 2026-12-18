@@ -57,10 +57,50 @@ describe('loading version 1 data', () => {
   })
 })
 
-it('loads back what it saved, including the used numbers', () => {
+describe('loading version 2 data', () => {
+  /** Puts data in the browser exactly as version 2 of the app saved it: no players. */
+  function saveV2() {
+    const encounter = {
+      combatants: [combatant('Ann', 'pc')],
+      activeId: 'id-Ann',
+      round: 2,
+      usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [] }],
+    }
+    localStorage.setItem('cadence:v2', JSON.stringify({ version: 2, state: { encounter, groups } }))
+    return encounter
+  }
+
+  it('keeps the encounter and groups, with nobody seated yet', () => {
+    const encounter = saveV2()
+    const state = loadState()
+    expect(state.encounter).toEqual(encounter)
+    expect(state.groups).toEqual(groups)
+    expect(state.players).toEqual([])
+  })
+
+  it('does not touch the old data, and prefers newer data once saved', () => {
+    saveV2()
+    const old = localStorage.getItem('cadence:v2')
+    saveState({ ...loadState(), players: [{ id: 'p1', name: 'Sam', color: '#000' }] })
+    expect(localStorage.getItem('cadence:v2')).toBe(old)
+    expect(loadState().players).toHaveLength(1)
+  })
+})
+
+it('gives version 1 data an empty table too', () => {
+  saveV1([combatant('Goblin 2')])
+  expect(loadState().players).toEqual([])
+})
+
+it('loads back what it saved, including the used numbers, players and links', () => {
   const state: AppState = {
     ...initialState,
-    encounter: { ...initialState.encounter, usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [99] }] },
+    encounter: {
+      ...initialState.encounter,
+      combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1' }],
+      usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [99] }],
+    },
+    players: [{ id: 'p1', name: 'Sam', color: '#6b9bff' }],
   }
   saveState(state)
   expect(loadState()).toEqual(state)

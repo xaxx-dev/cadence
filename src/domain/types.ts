@@ -16,6 +16,16 @@ export interface Combatant extends CombatantTemplate {
   initiative: number | null
   /** Human-readable breakdown of the last roll, e.g. "1d20[14] +3 = 17". */
   rollDetail?: string
+  /** The player at the table who runs this combatant. Not saved in groups: who plays what changes per session. */
+  playerId?: string
+}
+
+/** A person at the table. The order of `AppState.players` is the seating order, left to right from the GM. */
+export interface Player {
+  id: string
+  name: string
+  /** CSS colour, used for their avatar and to highlight their turn. */
+  color: string
 }
 
 /** A saved, reusable set of combatants (a party, a monster pack, ...). */
@@ -50,4 +60,6 @@ export interface Encounter {
 export interface AppState {
   encounter: Encounter
   groups: Group[]
+  /** Seating order, left to right as the GM sees the table. Kept when the fight is cleared. */
+  players: Player[]
 }
