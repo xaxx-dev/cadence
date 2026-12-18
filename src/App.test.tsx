@@ -461,6 +461,20 @@ describe('editing a combatant', () => {
     expect(rowNames()).toEqual(['Bob', 'Alise'])
   })
 
+  it('discards the changes when Edit is pressed again', async () => {
+    const user = userEvent.setup()
+    await startFight(user)
+    const edit = screen.getByRole('button', { name: 'Edit Bob' })
+
+    await user.click(edit)
+    expect(edit).toHaveAttribute('aria-expanded', 'true')
+    await user.type(editForm('Bob').getByLabelText('Name'), 'by')
+    await user.click(edit)
+    expect(edit).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('form', { name: /^Edit/ })).not.toBeInTheDocument()
+    expect(rowNames()).toEqual(['Bob', 'Alise'])
+  })
+
   it('can be undone in one step', async () => {
     const user = userEvent.setup()
     await startFight(user)
