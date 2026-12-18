@@ -18,6 +18,8 @@ export interface Combatant extends CombatantTemplate {
   rollDetail?: string
   /** The player at the table who runs this combatant. Not saved in groups: who plays what changes per session. */
   playerId?: string
+  /** Out of the fight (dead, or waiting to join): keeps its row but gets no turns. Not saved in groups. */
+  out?: boolean
 }
 
 /** A person at the table. The order of `AppState.players` is the seating order, left to right from the GM. */
@@ -50,7 +52,10 @@ export interface UsedNumbers {
 export interface Encounter {
   /** Turn order, top to bottom. */
   combatants: Combatant[]
-  /** Whose turn it is. null = combat hasn't started. */
+  /**
+   * Whose turn it is. null = combat hasn't started. Only points at someone who is out when everyone is:
+   * it then marks the place in the order. Use `activeCombatant` to get who really has the turn.
+   */
   activeId: string | null
   round: number
   /** One entry per monster base name seen this fight. Empty again once no monsters are left. */

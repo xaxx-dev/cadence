@@ -9,7 +9,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { Dispatch } from 'react'
-import { rollFor, type Action } from '../domain/encounter'
+import { activeCombatant, rollFor, type Action } from '../domain/encounter'
 import { onDeckId, playerFor } from '../domain/players'
 import type { Encounter, Player } from '../domain/types'
 import { CombatantRow } from './CombatantRow'
@@ -22,7 +22,8 @@ interface Props {
 }
 
 export function InitiativeList({ encounter, players, dispatch }: Props) {
-  const { combatants, activeId } = encounter
+  const { combatants } = encounter
+  const activeId = activeCombatant(encounter)?.id
   const deckId = onDeckId(encounter, players)
 
   const sensors = useSensors(
@@ -62,6 +63,7 @@ export function InitiativeList({ encounter, players, dispatch }: Props) {
               onSetPlayer={(playerId) => dispatch({ type: 'setPlayer', combatantId: c.id, playerId })}
               onReroll={() => dispatch({ type: 'applyRolls', rolls: rollFor([c]), startCombat: false })}
               onEdit={(changes) => dispatch({ type: 'editCombatant', id: c.id, changes })}
+              onSetOut={(out) => dispatch({ type: 'setOut', id: c.id, out })}
               onRemove={() => dispatch({ type: 'remove', id: c.id })}
               onSetInitiative={(initiative) => dispatch({ type: 'setInitiative', id: c.id, initiative })}
             />

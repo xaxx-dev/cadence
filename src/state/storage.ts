@@ -6,15 +6,22 @@ import { initialState } from '../domain/encounter'
 import { recordMonsters } from '../domain/numbering'
 import type { AppState, Encounter } from '../domain/types'
 
-export const STORAGE_KEY = 'cadence:v3'
+export const STORAGE_KEY = 'cadence:v4'
 /**
  * Older versions' keys: only read, never changed, so if a newer version ever has to be rolled back,
  * that data is still there.
  */
+const V3_KEY = 'cadence:v3'
 const V2_KEY = 'cadence:v2'
 const V1_KEY = 'cadence:v1'
 
 interface Stored {
+  version: 4
+  state: AppState
+}
+
+/** Version 3 had nobody out of the fight. A missing `out` means in, so the data itself is the same. */
+interface StoredV3 {
   version: 3
   state: AppState
 }
@@ -31,7 +38,7 @@ interface StoredV1 {
   state: Omit<AppState, 'encounter' | 'players'> & { encounter: Omit<Encounter, 'usedNumbers'> }
 }
 
-function looksValid(value: unknown): value is Stored | StoredV2 | StoredV1 {
+function looksValid(value: unknown): value is Stored | StoredV3 | StoredV2 | StoredV1 {
   if (typeof value !== 'object' || value === null) return false
   const v = value as Partial<Stored>
   const version = (value as { version?: unknown }).version
@@ -39,7 +46,7 @@ function looksValid(value: unknown): value is Stored | StoredV2 | StoredV1 {
   const versionOk =
     version === 1 ||
     (version === 2 && hasUsedNumbers) ||
-    (version === 3 && hasUsedNumbers && Array.isArray(v.state?.players))
+    ((version === 3 || version === 4) && hasUsedNumbers && Array.isArray(v.state?.players))
   return (
     versionOk &&
     typeof v.state === 'object' &&
@@ -65,11 +72,14 @@ function migrateV1({ state }: StoredV1): Omit<AppState, 'players'> {
 export function loadState(): AppState {
   try {
     const raw =
-      localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(V2_KEY) ?? localStorage.getItem(V1_KEY)
+      localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(V3_KEY) ??
+      localStorage.getItem(V2_KEY) ??
+      localStorage.getItem(V1_KEY)
     if (!raw) return initialState
     const parsed: unknown = JSON.parse(raw)
     if (!looksValid(parsed)) return initialState
-    if (parsed.version === 3) return parsed.state
+    if (parsed.version === 4 || parsed.version === 3) return parsed.state
     const older = parsed.version === 1 ? migrateV1(parsed) : parsed.state
     return { ...older, players: [] }
   } catch {
@@ -80,7 +90,7 @@ export function loadState(): AppState {
 
 export function saveState(state: AppState): void {
   try {
-    const stored: Stored = { version: 3, state }
+    const stored: Stored = { version: 4, state }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // Storage full or blocked: the app still works, it just won't remember.

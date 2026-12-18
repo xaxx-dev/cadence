@@ -87,17 +87,49 @@ describe('loading version 2 data', () => {
   })
 })
 
+describe('loading version 3 data', () => {
+  /** Puts data in the browser exactly as version 3 of the app saved it: nobody could be out of the fight. */
+  function saveV3() {
+    const state = {
+      encounter: {
+        combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1' }],
+        activeId: 'id-Ann',
+        round: 2,
+        usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [] }],
+      },
+      groups,
+      players: [{ id: 'p1', name: 'Sam', color: '#000' }],
+    }
+    localStorage.setItem('cadence:v3', JSON.stringify({ version: 3, state }))
+    return state
+  }
+
+  it('keeps everything, with everyone still in the fight', () => {
+    const saved = saveV3()
+    expect(loadState()).toEqual(saved)
+    expect(loadState().encounter.combatants.some((c) => c.out)).toBe(false)
+  })
+
+  it('does not touch the old data, and prefers newer data once saved', () => {
+    saveV3()
+    const old = localStorage.getItem('cadence:v3')
+    saveState({ ...loadState(), groups: [] })
+    expect(localStorage.getItem('cadence:v3')).toBe(old)
+    expect(loadState().groups).toEqual([])
+  })
+})
+
 it('gives version 1 data an empty table too', () => {
   saveV1([combatant('Goblin 2')])
   expect(loadState().players).toEqual([])
 })
 
-it('loads back what it saved, including the used numbers, players and links', () => {
+it('loads back what it saved, including the used numbers, players, links and who is out', () => {
   const state: AppState = {
     ...initialState,
     encounter: {
       ...initialState.encounter,
-      combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1' }],
+      combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', out: true }],
       usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [99] }],
     },
     players: [{ id: 'p1', name: 'Sam', color: '#6b9bff' }],

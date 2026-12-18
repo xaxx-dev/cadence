@@ -89,6 +89,13 @@ describe('onDeckId', () => {
     expect(onDeckId(started.encounter, players)).toBe('Kess')
   })
 
+  it('skips a player’s character that is out of the fight', () => {
+    let state = setUp(players, [combatant('Lyra', 'a'), combatant('Kess', 'b'), combatant('Vex', 'a')])
+    state = appReducer(state, { type: 'next' })
+    state = appReducer(state, { type: 'setOut', id: 'Kess', out: true })
+    expect(onDeckId(state.encounter, players)).toBe('Vex')
+  })
+
   it('wraps around to the top of the order', () => {
     let state = setUp(players, [combatant('Lyra', 'a'), combatant('Goblin', undefined, 'monster')])
     state = appReducer(appReducer(state, { type: 'next' }), { type: 'next' })

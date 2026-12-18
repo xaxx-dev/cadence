@@ -126,3 +126,29 @@ test('edit a combatant with the keyboard, without sideways scrolling', async ({ 
   await expect(rows(page).last()).toContainText('Goblin')
   await expect(page.getByLabel('Initiative for Goblin')).toHaveValue('7')
 })
+
+test('take a combatant out of the fight and bring it back', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Add players, starting on your left').fill('Sam')
+  await page.getByRole('button', { name: 'Seat', exact: true }).click()
+  await addCombatant(page, 'Rogue', '18')
+  await addCombatant(page, 'Goblin', '7')
+  await page.getByLabel('Played by, for Rogue').selectOption('Sam')
+  await page.getByRole('button', { name: /start/i }).click()
+
+  // It was Rogue's turn, so the turn moves on at once.
+  await page.getByRole('button', { name: 'Take Rogue out of the fight' }).click()
+  await expect(rows(page).first()).toContainText('Out')
+  await expect(page.getByText('Goblin’s turn')).toBeVisible()
+  await page.getByRole('button', { name: /next/i }).click()
+  await expect(page.getByText('Round 2')).toBeVisible()
+  await expect(page.getByText('Goblin’s turn')).toBeVisible()
+
+  // The extra button must not make the page scroll sideways on a phone.
+  const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
+  expect(overflow).toBeLessThanOrEqual(0)
+
+  await page.getByRole('button', { name: 'Bring Rogue back into the fight' }).click()
+  await page.getByRole('button', { name: /next/i }).click()
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+})

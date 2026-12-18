@@ -1,5 +1,5 @@
 import { useId, useState, type Dispatch, type FormEvent } from 'react'
-import type { Action } from '../domain/encounter'
+import { activeCombatant, type Action } from '../domain/encounter'
 import { initials, nextPlayerColor, onDeckId, playerFor } from '../domain/players'
 import type { Encounter, Player } from '../domain/types'
 import { playerStyle } from './playerStyle'
@@ -19,8 +19,8 @@ export function PlayersPanel({ players, encounter, dispatch }: Props) {
   const [arranging, setArranging] = useState(false)
   const id = useId()
 
-  const { combatants, activeId } = encounter
-  const active = combatants.find((c) => c.id === activeId)
+  const { combatants } = encounter
+  const active = activeCombatant(encounter)
   const nowId = active ? playerFor(active, players)?.id : undefined
   const deckId = onDeckId(encounter, players)
   const deck = combatants.find((c) => c.id === deckId)
