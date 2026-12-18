@@ -348,7 +348,7 @@ describe('players at the table', () => {
     expect(screen.getByLabelText('Played by')).toHaveValue('')
   })
 
-  it('keeps players through Clear and a reload, but groups never remember who played', async () => {
+  it('keeps players through Clear and a reload, and a saved group remembers who plays each PC', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { unmount } = render(<App />)
@@ -363,7 +363,51 @@ describe('players at the table', () => {
     render(<App />)
     expect(within(seatOf('Alex')).getByText('No character yet')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
-    expect(screen.getByLabelText('Played by, for Lyra')).toHaveValue('')
+    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Alex')
+    expect(within(seatOf('Alex')).getByText('plays Lyra')).toBeInTheDocument()
+  })
+
+  it('adds a PC from a group unassigned when its player has left, and still links the others', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+    await seat(user, 'Alex', 'Sam')
+    await addCombatant(user, 'Lyra', '12')
+    await addCombatant(user, 'Thorin', '15')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Sam')
+    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+
+    await user.click(screen.getByRole('button', { name: 'Arrange seats' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Alex from the table' }))
+    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Unassigned')
+    expect(screen.getByLabelText('Played by, for Thorin')).toHaveDisplayValue('Sam')
+  })
+
+  it('links a PC from a group to a player who already has a character, and leaves PCs already here alone', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+    await seat(user, 'Alex', 'Sam')
+    await addCombatant(user, 'Lyra', '12')
+    await addCombatant(user, 'Thorin', '15')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Alex')
+    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Thorin leaves and Sam takes over Lyra. The group still says Alex plays both.
+    await user.click(screen.getByRole('button', { name: 'Remove Thorin' }))
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Sam')
+    await addCombatant(user, 'Vex', '3')
+    await user.selectOptions(screen.getByLabelText('Played by, for Vex'), 'Alex')
+    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    expect(screen.getByLabelText('Played by, for Thorin')).toHaveDisplayValue('Alex')
+    expect(screen.getByLabelText('Played by, for Vex')).toHaveDisplayValue('Alex')
+    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Sam')
   })
 
   it('removes a player from the table and leaves their character unassigned', async () => {

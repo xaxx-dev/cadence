@@ -2,7 +2,7 @@
  * The groups file format used by Export/Import, plus the logic for merging imported groups
  * into existing ones. Pure: no file or DOM access (see GroupsPanel for that).
  *
- * File shape (ids are deliberately left out; they are local to one browser):
+ * File shape (ids, also of players, are deliberately left out; they are local to one browser):
  *   { "format": "cadence-groups", "version": 1, "exportedAt": "...", "groups": [{ "name", "members": [...] }] }
  * Members with the same "sharedRoll" share one initiative roll. Files from before that existed have none.
  */
@@ -84,6 +84,7 @@ export function parseGroupsFile(text: string): ParseResult {
 
 const normalize = (name: string) => name.trim().toLowerCase()
 
+/** Ignores who plays them: files don't have that, and it must not make your own exported group look new. */
 function sameMembers(a: CombatantTemplate[], b: CombatantTemplate[]): boolean {
   return (
     a.length === b.length &&

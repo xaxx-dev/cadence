@@ -12,6 +12,11 @@ export interface CombatantTemplate {
    * something within one list: adding combatants to a fight gives each share a new one.
    */
   sharedRoll?: string
+  /**
+   * The player who runs this combatant. Saved in groups, but left out of exported files: the id only means
+   * something in this browser. In a group the player may have left the table since (see `unlinkAbsent`).
+   */
+  playerId?: string
 }
 
 /** A combatant that is actually in the current encounter. */
@@ -21,8 +26,6 @@ export interface Combatant extends CombatantTemplate {
   initiative: number | null
   /** Human-readable breakdown of the last roll, e.g. "1d20[14] +3 = 17". */
   rollDetail?: string
-  /** The player at the table who runs this combatant. Not saved in groups: who plays what changes per session. */
-  playerId?: string
   /** Out of the fight (dead, or waiting to join): keeps its row but gets no turns. Not saved in groups. */
   out?: boolean
 }

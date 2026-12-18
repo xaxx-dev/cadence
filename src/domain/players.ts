@@ -1,5 +1,5 @@
 /** Helpers for the people at the table. Pure: no React, no I/O. */
-import type { Combatant, Encounter, Player } from './types'
+import type { Combatant, CombatantTemplate, Encounter, Player } from './types'
 
 /**
  * Avatar colours, in the order new players get them. Mid-tone so dark initials stay readable on them,
@@ -33,6 +33,14 @@ export function initials(name: string): string {
 /** The player running this combatant, if they are still at the table. */
 export function playerFor(c: Combatant, players: Player[]): Player | undefined {
   return c.playerId === undefined ? undefined : players.find((p) => p.id === c.playerId)
+}
+
+/** Members of a saved group, unlinked from players who have left the table since it was saved. */
+export function unlinkAbsent(members: CombatantTemplate[], players: Player[]): CombatantTemplate[] {
+  return members.map((m) => {
+    const { playerId, ...rest } = m
+    return players.some((p) => p.id === playerId) ? m : rest
+  })
 }
 
 /**

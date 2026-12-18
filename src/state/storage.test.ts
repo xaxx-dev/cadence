@@ -151,12 +151,44 @@ describe('loading version 4 data', () => {
   })
 })
 
+describe('loading version 5 data', () => {
+  /** Exactly as version 5 of the app saved it: groups did not remember players. */
+  function saveV5() {
+    const state = {
+      encounter: {
+        combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', sharedRoll: 's1' }],
+        activeId: 'id-Ann',
+        round: 2,
+        usedNumbers: [{ base: 'goblin', upTo: 1, beyond: [] }],
+      },
+      groups,
+      players: [{ id: 'p1', name: 'Sam', color: '#000' }],
+    }
+    localStorage.setItem('cadence:v5', JSON.stringify({ version: 5, state }))
+    return state
+  }
+
+  it('keeps everything, and prefers it over older data', () => {
+    saveV1([combatant('Old')])
+    const saved = saveV5()
+    expect(loadState()).toEqual(saved)
+  })
+
+  it('does not touch the old data, and prefers newer data once saved', () => {
+    saveV5()
+    const old = localStorage.getItem('cadence:v5')
+    saveState({ ...loadState(), groups: [] })
+    expect(localStorage.getItem('cadence:v5')).toBe(old)
+    expect(loadState().groups).toEqual([])
+  })
+})
+
 it('gives version 1 data an empty table too', () => {
   saveV1([combatant('Goblin 2')])
   expect(loadState().players).toEqual([])
 })
 
-it('loads back what it saved, including the used numbers, players, links, who is out and who shares a roll', () => {
+it('loads back what it saved, including used numbers, players, links (also in groups), who is out and shared rolls', () => {
   const state: AppState = {
     ...initialState,
     encounter: {
@@ -164,6 +196,9 @@ it('loads back what it saved, including the used numbers, players, links, who is
       combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', out: true, sharedRoll: 's1' }],
       usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [99] }],
     },
+    groups: [
+      { id: 'g1', name: 'Party', members: [{ name: 'Ann', kind: 'pc', formula: '1d20', playerId: 'p1' }] },
+    ],
     players: [{ id: 'p1', name: 'Sam', color: '#6b9bff' }],
   }
   saveState(state)
