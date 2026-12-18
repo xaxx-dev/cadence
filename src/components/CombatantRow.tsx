@@ -21,7 +21,7 @@ interface Props {
   /** Next up among the players: gets a softer highlight so they can get ready. */
   onDeck: boolean
   /** Only in spotlight mode, where it replaces everything about initiative. */
-  spotlight: { turns: number; wentLast: boolean; onGive: () => void } | undefined
+  spotlight: { turns: number; wentLast: boolean; due: boolean; onGive: () => void } | undefined
   /** Everyone at the table, for the Played by picker. */
   players: Player[]
   /** Who plays this combatant, if they are still at the table. */
@@ -64,10 +64,8 @@ export function CombatantRow(props: Props) {
 
   const shared = sharedBy > 1 && `shared by ${sharedBy}`
 
-  // Monsters act when the GM has the spotlight, so they don't take it themselves.
-  const takesSpotlight = kind !== 'monster'
   const detail = spotlight
-    ? takesSpotlight && turnsText(spotlight.turns)
+    ? turnsText(spotlight.turns)
     : [rollDetail ?? formula, shared].filter(Boolean).join(' · ')
 
   const classes = [
@@ -103,19 +101,15 @@ export function CombatantRow(props: Props) {
       </button>
 
       {spotlight ? (
-        takesSpotlight ? (
-          <button
-            type="button"
-            className="row__spotlight"
-            aria-label={active ? `${name} goes again` : `Give ${name} the spotlight`}
-            onClick={spotlight.onGive}
-            disabled={out}
-          >
-            {active ? 'Again' : 'Spotlight'}
-          </button>
-        ) : (
-          <span className="row__gm">GM</span>
-        )
+        <button
+          type="button"
+          className="row__spotlight"
+          aria-label={active ? `${name} goes again` : `Give ${name} the spotlight`}
+          onClick={spotlight.onGive}
+          disabled={out}
+        >
+          {active ? 'Again' : 'Spotlight'}
+        </button>
       ) : (
         <input
           className="row__init"
@@ -138,8 +132,9 @@ export function CombatantRow(props: Props) {
           {out && <span className="badge">Out</span>}
           {onDeck && <span className="row__deck">On deck</span>}
           {spotlight?.wentLast && !active && <span className="row__deck">Went last</span>}
+          {spotlight?.due && <span className="due">Due a turn</span>}
         </div>
-        {detail && <div className="row__detail">{detail}</div>}
+        <div className="row__detail">{detail}</div>
       </div>
 
       {showPicker && (

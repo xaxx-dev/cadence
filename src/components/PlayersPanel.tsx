@@ -1,7 +1,7 @@
 import { useId, useState, type Dispatch, type FormEvent } from 'react'
 import { activeCombatant, type Action } from '../domain/encounter'
 import { initials, nextPlayerColor, onDeckId, playerFor } from '../domain/players'
-import { GM, spotlightHolder } from '../domain/spotlight'
+import { dueIds, GM, spotlightHolder } from '../domain/spotlight'
 import type { Encounter, Player, TurnStyle } from '../domain/types'
 import { playerStyle } from './playerStyle'
 
@@ -27,6 +27,7 @@ export function PlayersPanel({ players, encounter, turnStyle, dispatch }: Props)
   const nowId = active && active !== GM ? playerFor(active, players)?.id : undefined
   // Without a turn order, nobody is next.
   const deckId = spotlight ? null : onDeckId(encounter, players)
+  const due = spotlight ? dueIds(encounter) : new Set<string>()
   const deck = combatants.find((c) => c.id === deckId)
   const deckPlayerId = deck ? playerFor(deck, players)?.id : undefined
 
@@ -72,6 +73,7 @@ export function PlayersPanel({ players, encounter, turnStyle, dispatch }: Props)
           const chars = combatants.filter((c) => c.playerId === p.id).map((c) => c.name)
           const isNow = p.id === nowId
           const isDeck = !isNow && p.id === deckPlayerId
+          const isDue = combatants.some((c) => c.playerId === p.id && due.has(c.id))
           const classes = ['seat', isNow && 'seat--now', isDeck && 'seat--deck'].filter(Boolean).join(' ')
           return (
             <li
@@ -84,6 +86,7 @@ export function PlayersPanel({ players, encounter, turnStyle, dispatch }: Props)
                 <span className="seat__number">Seat {i + 1}</span>
                 {isNow && <span className="seat__tag seat__tag--now">Your turn</span>}
                 {isDeck && <span className="seat__tag seat__tag--deck">On deck</span>}
+                {isDue && <span className="due">Due a turn</span>}
               </div>
               <div className="seat__who">
                 <span className="avatar" aria-hidden="true">

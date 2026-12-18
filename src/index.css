@@ -340,10 +340,17 @@ input[aria-invalid='true'] {
   font-weight: 600;
 }
 
-.row__gm {
-  text-align: center;
-  font-weight: 700;
-  color: var(--text-muted);
+/* A nudge in spotlight mode, on a row and on the player's seat. */
+.due {
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--active-border);
+  background: var(--active-bg);
 }
 
 .row__info {

@@ -128,6 +128,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await page.getByRole('button', { name: 'Give the GM the spotlight' }).click()
     await expectReadable('spotlight on the GM')
+    await page.getByRole('button', { name: 'Give Hero 0 the spotlight' }).click()
+    await page.getByRole('button', { name: 'Hero 0 goes again' }).click()
+    await expect(page.getByText('Due a turn').first()).toBeVisible()
+    await expectReadable('others due a turn')
     await page.getByRole('button', { name: 'Initiative', exact: true }).click()
 
     // The focus outline on the page background, a panel and a seat form.

@@ -12,7 +12,7 @@ import type { Dispatch } from 'react'
 import { activeCombatant, rollFor, type Action } from '../domain/encounter'
 import { onDeckId, playerFor } from '../domain/players'
 import { sharingWith } from '../domain/sharedRoll'
-import { GM, spotlightHolder, turnsTaken, wentLastId } from '../domain/spotlight'
+import { dueIds, GM, spotlightHolder, turnsTaken, wentLastId } from '../domain/spotlight'
 import type { Encounter, Player, TurnStyle } from '../domain/types'
 import { CombatantRow } from './CombatantRow'
 import { dragAnnouncements } from './dragAnnouncements'
@@ -30,6 +30,7 @@ export function InitiativeList({ encounter, players, turnStyle, dispatch }: Prop
   const active = spotlight ? spotlightHolder(encounter) : activeCombatant(encounter)
   const activeId = active === GM ? undefined : active?.id
   const deckId = spotlight ? null : onDeckId(encounter, players)
+  const due = dueIds(encounter)
   const lastId = spotlight ? wentLastId(encounter) : undefined
 
   const sensors = useSensors(
@@ -73,6 +74,7 @@ export function InitiativeList({ encounter, players, turnStyle, dispatch }: Prop
                   ? {
                       turns: turnsTaken(encounter, c.id),
                       wentLast: c.id === lastId,
+                      due: due.has(c.id),
                       onGive: () => dispatch({ type: 'giveSpotlight', to: c.id }),
                     }
                   : undefined

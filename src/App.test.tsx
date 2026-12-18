@@ -695,10 +695,10 @@ describe('spotlight mode', () => {
 
     await click(user, 'New scene')
     expect(screen.getByText('The spotlight is open')).toBeInTheDocument()
-    expect(screen.getAllByText('No turns yet')).toHaveLength(2)
+    expect(screen.getAllByText('No turns yet')).toHaveLength(3)
   })
 
-  it('hides initiative, and gives monsters no turn of their own', async () => {
+  it('hides everything about initiative', async () => {
     const user = userEvent.setup()
     render(<App />)
     await startScene(user)
@@ -707,7 +707,6 @@ describe('spotlight mode', () => {
     expect(screen.queryByLabelText('Initiative roll')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Roll initiative now')).not.toBeInTheDocument()
     expect(screen.queryByText('On deck')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Give Goblin the spotlight' })).not.toBeInTheDocument()
 
     await click(user, 'Edit Wizard')
     expect(screen.queryByLabelText('Initiative roll')).not.toBeInTheDocument()
@@ -731,6 +730,35 @@ describe('spotlight mode', () => {
     await user.type(screen.getByLabelText('Name'), 'Ogre')
     await click(user, 'Add')
     expect(rowNames().at(-1)).toBe('Ogre')
+  })
+
+  it('gives a monster the spotlight', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startScene(user)
+    await click(user, 'Give Goblin the spotlight')
+    expect(screen.getByText('Goblin has the spotlight')).toBeInTheDocument()
+    expect(within(row('Goblin')).getByText('1 turn')).toBeInTheDocument()
+  })
+
+  it('flags a player two turns behind, on their row and seat, until they go', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startScene(user)
+    const seat = within(screen.getByRole('list', { name: 'Seats, left to right' }))
+    await click(user, 'Give Wizard the spotlight')
+    expect(screen.queryByText('Due a turn')).not.toBeInTheDocument()
+
+    await click(user, 'Wizard goes again')
+    expect(within(row('Rogue')).getByText('Due a turn')).toBeInTheDocument()
+    expect(seat.getByText('Due a turn')).toBeInTheDocument()
+    expect(within(row('Goblin')).queryByText('Due a turn')).not.toBeInTheDocument()
+
+    await click(user, 'Initiative')
+    expect(screen.queryByText('Due a turn')).not.toBeInTheDocument()
+    await click(user, 'Spotlight')
+    await click(user, 'Give Rogue the spotlight')
+    expect(screen.queryByText('Due a turn')).not.toBeInTheDocument()
   })
 
   it('someone who is out cannot take the spotlight', async () => {

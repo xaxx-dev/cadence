@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { appReducer, initialState, type Action } from './encounter'
 import { historyReducer, startHistory } from './history'
-import { GM, spotlightHolder, turnsTaken, wentLastId } from './spotlight'
+import { dueIds, GM, spotlightHolder, turnsTaken, wentLastId } from './spotlight'
 import type { AppState, Combatant } from './types'
 
 function c(id: string, kind: Combatant['kind'] = 'pc'): Combatant {
@@ -36,6 +36,18 @@ describe('spotlight', () => {
     expect(turnsTaken(encounter, GM)).toBe(1)
     expect(wentLastId(encounter)).toBe('bob')
     expect(wentLastId(run(scene, give('bob'), give(GM), give('cy')).encounter)).toBe('bob')
+  })
+
+  it('goes to a monster too, still remembering which character went last', () => {
+    const { encounter } = run(
+      scene,
+      { type: 'addCombatants', combatants: [c('goblin', 'monster')] },
+      give('bob'),
+      give('goblin'),
+      give(GM),
+    )
+    expect(turnsTaken(encounter, 'goblin')).toBe(1)
+    expect(wentLastId(encounter)).toBe('bob')
   })
 
   it('ignores someone who is out or not there', () => {
@@ -99,5 +111,42 @@ describe('spotlight', () => {
     expect(spotlightHolder(h.state.encounter)).toBeUndefined()
     expect(h.state.encounter.combatants).toHaveLength(2)
     expect(h.state.turnStyle).toBe('spotlight')
+  })
+})
+
+describe('who is due a turn', () => {
+  const due = (...actions: Action[]) => [...dueIds(run(scene, ...actions).encounter)]
+  const play = (id: string, playerId: string): Action => ({ type: 'setPlayer', combatantId: id, playerId })
+
+  it('is whoever is two or more turns behind the one with the most', () => {
+    expect(due()).toEqual([])
+    expect(due(give('ann'), give('bob'))).toEqual([])
+    expect(due(give('ann'), give('bob'), give('ann'))).toEqual(['cy'])
+    expect(due(give('ann'), give('bob'), give('ann'), give('cy'), give('bob'))).toEqual([])
+  })
+
+  it('is not the one who has the spotlight now, even if still behind', () => {
+    const turns = [give('ann'), give('ann'), give('ann'), give('bob'), give('bob'), give('cy')]
+    expect(due(...turns)).toEqual([])
+    expect(due(...turns, give(GM))).toEqual(['cy'])
+  })
+
+  it('leaves out the GM, monsters, NPCs and anyone out of the fight', () => {
+    const extras: Action = { type: 'addCombatants', combatants: [c('goblin', 'monster'), c('guide', 'npc')] }
+    expect(
+      due(extras, give(GM), give(GM), give('goblin'), give('goblin'), give('guide'), give('guide')),
+    ).toEqual([])
+    expect(due(extras, give('ann'), give('ann'), { type: 'setOut', id: 'bob', out: true })).toEqual(['cy'])
+  })
+
+  it('adds up the turns of a player with several characters', () => {
+    const shared = [play('ann', 'sam'), play('bob', 'sam'), play('cy', 'kim')]
+    // Bob never went, but Sam did.
+    expect(due(...shared, give('ann'), give('cy'), give('ann'), give('cy'))).toEqual([])
+    expect(due(...shared, give('cy'), give('cy'), give(GM))).toEqual(['ann', 'bob'])
+  })
+
+  it('starts over in a new scene', () => {
+    expect(due(give('ann'), give('ann'), { type: 'newScene' })).toEqual([])
   })
 })
