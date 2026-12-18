@@ -9,6 +9,8 @@ A simple, system-agnostic initiative tracker for tabletop RPGs.
 - Let a group of minions share one initiative roll (**Roll once for all**), each still with its own row
 - Drag and drop to reorder (mouse, touch, or keyboard)
 - **Next** goes top to bottom and starts a new round after the last combatant
+- **Spotlight** mode for games without a turn order (Daggerheart, Eat the Reich, ...): tap whoever goes next, let the
+  GM jump in, and see how many turns everyone has had this scene and who is due one
 - **Undo** steps back through the last 20 changes to the fight (saved groups are not affected)
 - Everything is saved in your browser automatically
 

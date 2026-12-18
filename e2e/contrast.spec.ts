@@ -118,6 +118,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: /next/i }).click()
     }
 
+    // Spotlight mode: each player's colour with the spotlight, then the GM.
+    await page.getByRole('button', { name: 'Spotlight', exact: true }).click()
+    await expectReadable('spotlight open')
+    for (let i = 0; i < PLAYERS; i++) {
+      await page.getByRole('button', { name: `Give Hero ${i} the spotlight` }).click()
+      await page.keyboard.press('Tab')
+      await expectReadable(`spotlight on Hero ${i}`)
+    }
+    await page.getByRole('button', { name: 'Give the GM the spotlight' }).click()
+    await expectReadable('spotlight on the GM')
+    await page.getByRole('button', { name: 'Give Hero 0 the spotlight' }).click()
+    await page.getByRole('button', { name: 'Hero 0 goes again' }).click()
+    await expect(page.getByText('Due a turn').first()).toBeVisible()
+    await expectReadable('others due a turn')
+    await page.getByRole('button', { name: 'Initiative', exact: true }).click()
+
     // The focus outline on the page background, a panel and a seat form.
     await page.getByRole('button', { name: 'Arrange seats' }).click()
     await page.getByRole('button', { name: 'Move P1 one seat left' }).focus()

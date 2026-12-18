@@ -7,12 +7,23 @@
 import { cryptoRng, rollFormula, type RollResult, type Rng } from './dice'
 import { recordMonsters } from './numbering'
 import { sharesRoll } from './sharedRoll'
-import type { AppState, Combatant, CombatantTemplate, Encounter, Group, Player, UsedNumbers } from './types'
+import { GM } from './spotlight'
+import type {
+  AppState,
+  Combatant,
+  CombatantTemplate,
+  Encounter,
+  Group,
+  Player,
+  TurnStyle,
+  UsedNumbers,
+} from './types'
 
 export const initialState: AppState = {
-  encounter: { combatants: [], activeId: null, round: 1, usedNumbers: [] },
+  encounter: { combatants: [], activeId: null, round: 1, usedNumbers: [], spotlight: [] },
   groups: [],
   players: [],
+  turnStyle: 'initiative',
 }
 
 export type Action =
@@ -39,6 +50,11 @@ export type Action =
   | { type: 'next' }
   | { type: 'prev' }
   | { type: 'clear' }
+  | { type: 'setTurnStyle'; turnStyle: TurnStyle }
+  /** Spotlight mode: start a turn for a combatant id or `GM`. Giving it to who already has it is a new turn. */
+  | { type: 'giveSpotlight'; to: string }
+  /** Spotlight mode: forget who has gone. */
+  | { type: 'newScene' }
   | { type: 'saveGroup'; group: Group }
   | { type: 'deleteGroup'; id: string }
   /** Append already-merged groups (see mergeGroups in groupFile.ts). */
@@ -235,6 +251,18 @@ export function appReducer(state: AppState, action: Action): AppState {
 
     case 'clear':
       return withEncounter(state, initialState.encounter)
+
+    case 'setTurnStyle':
+      return { ...state, turnStyle: action.turnStyle }
+
+    case 'giveSpotlight': {
+      const canGo = action.to === GM || list.some((c) => c.id === action.to && !c.out)
+      if (!canGo) return state
+      return withEncounter(state, { ...encounter, spotlight: [...encounter.spotlight, action.to] })
+    }
+
+    case 'newScene':
+      return withEncounter(state, { ...encounter, spotlight: [] })
 
     case 'saveGroup':
       return { ...state, groups: [...state.groups, action.group] }

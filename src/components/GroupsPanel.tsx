@@ -4,7 +4,7 @@ import { planGroupAdd } from '../domain/groupAdd'
 import { mergeGroups, parseGroupsFile, serializeGroups } from '../domain/groupFile'
 import { unlinkAbsent } from '../domain/players'
 import { toGroupMembers } from '../domain/sharedRoll'
-import type { Encounter, Group, Player } from '../domain/types'
+import type { Encounter, Group, Player, TurnStyle } from '../domain/types'
 
 const MAX_IMPORT_BYTES = 1_000_000
 
@@ -30,14 +30,16 @@ interface Props {
   groups: Group[]
   encounter: Encounter
   players: Player[]
+  turnStyle: TurnStyle
   dispatch: Dispatch<Action>
 }
 
-export function GroupsPanel({ groups, encounter, players, dispatch }: Props) {
+export function GroupsPanel({ groups, encounter, players, turnStyle, dispatch }: Props) {
   const { combatants, usedNumbers } = encounter
   const [name, setName] = useState('')
   const [notice, setNotice] = useState<Notice>(null)
   const id = useId()
+  const rolls = turnStyle === 'initiative'
   const canSave = name.trim() !== '' && combatants.length > 0
 
   function handleSave(e: FormEvent) {
@@ -59,7 +61,7 @@ export function GroupsPanel({ groups, encounter, players, dispatch }: Props) {
       return
     }
     setNotice(null)
-    dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: true }), renames })
+    dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: rolls }), renames })
   }
 
   function handleExport() {
@@ -120,7 +122,7 @@ export function GroupsPanel({ groups, encounter, players, dispatch }: Props) {
                 aria-label={`Add group ${g.name}`}
                 onClick={() => handleAdd(g)}
               >
-                + Add &amp; roll
+                {rolls ? '+ Add & roll' : '+ Add'}
               </button>
               <button
                 type="button"

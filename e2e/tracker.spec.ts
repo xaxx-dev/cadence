@@ -178,3 +178,42 @@ test('minions share one roll, also from a saved group after a reload', async ({ 
   await page.getByRole('button', { name: 'Add group Goblins' }).click()
   await expectOneRoll()
 })
+
+test('spotlight mode: pass turns around, then go back to initiative', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Add players, starting on your left').fill('Sam')
+  await page.getByRole('button', { name: 'Seat', exact: true }).click()
+  await addCombatant(page, 'Rogue', '18')
+  await addCombatant(page, 'Wizard', '7')
+  await page.getByLabel('Played by, for Rogue').selectOption('Sam')
+  await page.getByRole('button', { name: /start/i }).click()
+  await page.getByRole('button', { name: 'Spotlight', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Give Wizard the spotlight' }).click()
+  await page.getByRole('button', { name: 'Give the GM the spotlight' }).click()
+  await expect(page.getByText('The GM has the spotlight')).toBeVisible()
+  await page.getByRole('button', { name: 'Give Rogue the spotlight' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Rogue has the spotlight')).toBeVisible()
+  // The button keeps the focus, so the keyboard can carry on from there.
+  await expect(page.getByRole('button', { name: 'Rogue goes again' })).toBeFocused()
+
+  await page.reload()
+  await expect(page.getByText('Rogue has the spotlight')).toBeVisible()
+  const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
+  expect(overflow).toBeLessThanOrEqual(0)
+
+  // On a small phone the rows must also stay inside their list.
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 360, height: 740 })
+  const list = (await page.getByRole('list', { name: 'In this scene' }).boundingBox())!
+  for (const row of await rows(page).all()) {
+    const box = (await row.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(list.x + list.width + 1)
+  }
+  await page.setViewportSize(size)
+
+  await page.getByRole('button', { name: 'Initiative', exact: true }).click()
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+  await expect(page.getByLabel('Initiative for Wizard')).toHaveValue('7')
+})

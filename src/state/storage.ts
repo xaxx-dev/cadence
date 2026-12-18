@@ -6,11 +6,12 @@ import { initialState } from '../domain/encounter'
 import { recordMonsters } from '../domain/numbering'
 import type { AppState, Encounter } from '../domain/types'
 
-export const STORAGE_KEY = 'cadence:v6'
+export const STORAGE_KEY = 'cadence:v7'
 /**
  * Older versions' keys: only read, never changed, so if a newer version ever has to be rolled back,
  * that data is still there.
  */
+const V6_KEY = 'cadence:v6'
 const V5_KEY = 'cadence:v5'
 const V4_KEY = 'cadence:v4'
 const V3_KEY = 'cadence:v3'
@@ -18,51 +19,65 @@ const V2_KEY = 'cadence:v2'
 const V1_KEY = 'cadence:v1'
 
 interface Stored {
-  version: 6
+  version: 7
   state: AppState
+}
+
+/** Up to version 6 there was no spotlight mode: see `addSpotlight`. */
+type StateV6 = Omit<AppState, 'encounter' | 'turnStyle'> & { encounter: Omit<Encounter, 'spotlight'> }
+
+interface StoredV6 {
+  version: 6
+  state: StateV6
 }
 
 /** Version 5 groups did not remember players. A missing `playerId` means unassigned, so the data is the same. */
 interface StoredV5 {
   version: 5
-  state: AppState
+  state: StateV6
 }
 
 /** Version 4 had no shared rolls. A missing `sharedRoll` means rolling alone, so the data is the same. */
 interface StoredV4 {
   version: 4
-  state: AppState
+  state: StateV6
 }
 
 /** Version 3 had nobody out of the fight. A missing `out` means in, so the data itself is the same. */
 interface StoredV3 {
   version: 3
-  state: AppState
+  state: StateV6
 }
 
 /** Version 2 had no players at the table. */
 interface StoredV2 {
   version: 2
-  state: Omit<AppState, 'players'>
+  state: Omit<StateV6, 'players'>
 }
 
 /** Version 1 did not remember which monster numbers were used either. */
 interface StoredV1 {
   version: 1
-  state: Omit<AppState, 'encounter' | 'players'> & { encounter: Omit<Encounter, 'usedNumbers'> }
+  state: Omit<StateV6, 'encounter' | 'players'> & { encounter: Omit<StateV6['encounter'], 'usedNumbers'> }
 }
 
-function looksValid(value: unknown): value is Stored | StoredV5 | StoredV4 | StoredV3 | StoredV2 | StoredV1 {
+type AnyStored = Stored | StoredV6 | StoredV5 | StoredV4 | StoredV3 | StoredV2 | StoredV1
+
+function looksValid(value: unknown): value is AnyStored {
   if (typeof value !== 'object' || value === null) return false
   const v = value as Partial<Stored>
   const version = (value as { version?: unknown }).version
   const hasUsedNumbers = Array.isArray(v.state?.encounter?.usedNumbers)
+  const hasSpotlight =
+    Array.isArray(v.state?.encounter?.spotlight) &&
+    (v.state.turnStyle === 'initiative' || v.state.turnStyle === 'spotlight')
   const versionOk =
     version === 1 ||
     (version === 2 && hasUsedNumbers) ||
-    ((version === 3 || version === 4 || version === 5 || version === 6) &&
+    ((version === 3 || version === 4 || version === 5 || version === 6 || version === 7) &&
       hasUsedNumbers &&
-      Array.isArray(v.state?.players))
+      Array.isArray(v.state?.players) &&
+      (version !== 7 || hasSpotlight))
   return (
     versionOk &&
     typeof v.state === 'object' &&
@@ -76,7 +91,7 @@ function looksValid(value: unknown): value is Stored | StoredV5 | StoredV4 | Sto
  * Version 1 can't tell which numbers belonged to removed monsters, so for a fight in progress every
  * number up to the highest in the list counts as used.
  */
-function migrateV1({ state }: StoredV1): Omit<AppState, 'players'> {
+function migrateV1({ state }: StoredV1): Omit<StateV6, 'players'> {
   const usedNumbers = recordMonsters([], state.encounter.combatants).map(({ base, upTo, beyond }) => ({
     base,
     upTo: Math.max(upTo, ...beyond),
@@ -85,10 +100,16 @@ function migrateV1({ state }: StoredV1): Omit<AppState, 'players'> {
   return { ...state, encounter: { ...state.encounter, usedNumbers } }
 }
 
+/** Older data goes on in initiative mode, as before. */
+function addSpotlight(state: StateV6): AppState {
+  return { ...state, encounter: { ...state.encounter, spotlight: [] }, turnStyle: 'initiative' }
+}
+
 export function loadState(): AppState {
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(V6_KEY) ??
       localStorage.getItem(V5_KEY) ??
       localStorage.getItem(V4_KEY) ??
       localStorage.getItem(V3_KEY) ??
@@ -97,9 +118,10 @@ export function loadState(): AppState {
     if (!raw) return initialState
     const parsed: unknown = JSON.parse(raw)
     if (!looksValid(parsed)) return initialState
-    if (parsed.version === 1) return { ...migrateV1(parsed), players: [] }
-    if (parsed.version === 2) return { ...parsed.state, players: [] }
-    return parsed.state
+    if (parsed.version === 1) return addSpotlight({ ...migrateV1(parsed), players: [] })
+    if (parsed.version === 2) return addSpotlight({ ...parsed.state, players: [] })
+    if (parsed.version === 7) return parsed.state
+    return addSpotlight(parsed.state)
   } catch {
     // Storage blocked (private mode) or corrupted JSON: start fresh.
     return initialState
@@ -108,7 +130,7 @@ export function loadState(): AppState {
 
 export function saveState(state: AppState): void {
   try {
-    const stored: Stored = { version: 6, state }
+    const stored: Stored = { version: 7, state }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // Storage full or blocked: the app still works, it just won't remember.

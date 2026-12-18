@@ -5,6 +5,7 @@ import { initials } from '../domain/players'
 import type { Combatant, CombatantKind, CombatantTemplate, Player } from '../domain/types'
 import { EditCombatantForm } from './EditCombatantForm'
 import { playerStyle } from './playerStyle'
+import { turnsText } from './turnsText'
 
 const KIND_LABEL: Record<CombatantKind, string> = {
   pc: 'PC',
@@ -19,6 +20,8 @@ interface Props {
   sharedBy: number
   /** Next up among the players: gets a softer highlight so they can get ready. */
   onDeck: boolean
+  /** Only in spotlight mode, where it replaces everything about initiative. */
+  spotlight: { turns: number; wentLast: boolean; due: boolean; onGive: () => void } | undefined
   /** Everyone at the table, for the Played by picker. */
   players: Player[]
   /** Who plays this combatant, if they are still at the table. */
@@ -37,6 +40,7 @@ export function CombatantRow(props: Props) {
     active,
     sharedBy,
     onDeck,
+    spotlight,
     players,
     player,
     onSetPlayer,
@@ -59,6 +63,10 @@ export function CombatantRow(props: Props) {
   }
 
   const shared = sharedBy > 1 && `shared by ${sharedBy}`
+
+  const detail = spotlight
+    ? turnsText(spotlight.turns)
+    : [rollDetail ?? formula, shared].filter(Boolean).join(' · ')
 
   const classes = [
     'row',
@@ -92,18 +100,30 @@ export function CombatantRow(props: Props) {
         ⠿
       </button>
 
-      <input
-        className="row__init"
-        type="number"
-        inputMode="numeric"
-        aria-label={`Initiative for ${name}`}
-        value={initiative ?? ''}
-        placeholder="–"
-        onChange={(e) => {
-          const n = e.target.valueAsNumber
-          onSetInitiative(Number.isNaN(n) ? null : n)
-        }}
-      />
+      {spotlight ? (
+        <button
+          type="button"
+          className="row__spotlight"
+          aria-label={active ? `${name} goes again` : `Give ${name} the spotlight`}
+          onClick={spotlight.onGive}
+          disabled={out}
+        >
+          {active ? 'Again' : 'Spotlight'}
+        </button>
+      ) : (
+        <input
+          className="row__init"
+          type="number"
+          inputMode="numeric"
+          aria-label={`Initiative for ${name}`}
+          value={initiative ?? ''}
+          placeholder="–"
+          onChange={(e) => {
+            const n = e.target.valueAsNumber
+            onSetInitiative(Number.isNaN(n) ? null : n)
+          }}
+        />
+      )}
 
       <div className="row__info">
         <div className="row__title">
@@ -111,8 +131,10 @@ export function CombatantRow(props: Props) {
           <span className={`badge badge--${kind}`}>{KIND_LABEL[kind]}</span>
           {out && <span className="badge">Out</span>}
           {onDeck && <span className="row__deck">On deck</span>}
+          {spotlight?.wentLast && !active && <span className="row__deck">Went last</span>}
+          {spotlight?.due && <span className="due">Due a turn</span>}
         </div>
-        <div className="row__detail">{[rollDetail ?? formula, shared].filter(Boolean).join(' · ')}</div>
+        <div className="row__detail">{detail}</div>
       </div>
 
       {showPicker && (
@@ -136,15 +158,17 @@ export function CombatantRow(props: Props) {
       )}
 
       <div className="row__actions">
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onReroll}
-          aria-label={shared ? `Re-roll ${name} (${shared})` : `Re-roll ${name}`}
-          title={`Roll ${formula}`}
-        >
-          🎲
-        </button>
+        {!spotlight && (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onReroll}
+            aria-label={shared ? `Re-roll ${name} (${shared})` : `Re-roll ${name}`}
+            title={`Roll ${formula}`}
+          >
+            🎲
+          </button>
+        )}
         <button
           ref={editButton}
           type="button"
@@ -180,6 +204,7 @@ export function CombatantRow(props: Props) {
         <EditCombatantForm
           combatant={combatant}
           sharedBy={sharedBy}
+          showFormula={!spotlight}
           onSave={(changes) => {
             onEdit(changes)
             closeEdit()

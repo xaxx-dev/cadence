@@ -14,6 +14,13 @@ const combatant = (name: string, kind: CombatantKind = 'monster') => ({
 })
 const groups = [{ id: 'g1', name: 'Party', members: [{ name: 'Ann', kind: 'pc', formula: '1d20' }] }]
 
+/** What data from before spotlight mode (version 7) should load as. */
+const upgraded = (state: object & { encounter: object }) => ({
+  ...state,
+  turnStyle: 'initiative',
+  encounter: { ...state.encounter, spotlight: [] },
+})
+
 /** Puts data in the browser exactly as version 1 of the app saved it. */
 function saveV1(combatants: ReturnType<typeof combatant>[]) {
   const encounter = { combatants, activeId: combatants[0]?.id ?? null, round: 3 }
@@ -73,7 +80,7 @@ describe('loading version 2 data', () => {
   it('keeps the encounter and groups, with nobody seated yet', () => {
     const encounter = saveV2()
     const state = loadState()
-    expect(state.encounter).toEqual(encounter)
+    expect(state.encounter).toEqual({ ...encounter, spotlight: [] })
     expect(state.groups).toEqual(groups)
     expect(state.players).toEqual([])
   })
@@ -106,7 +113,7 @@ describe('loading version 3 data', () => {
 
   it('keeps everything, with everyone still in the fight', () => {
     const saved = saveV3()
-    expect(loadState()).toEqual(saved)
+    expect(loadState()).toEqual(upgraded(saved))
     expect(loadState().encounter.combatants.some((c) => c.out)).toBe(false)
   })
 
@@ -139,7 +146,7 @@ describe('loading version 4 data', () => {
   it('keeps everything, and prefers it over older data', () => {
     saveV1([combatant('Old')])
     const saved = saveV4()
-    expect(loadState()).toEqual(saved)
+    expect(loadState()).toEqual(upgraded(saved))
   })
 
   it('does not touch the old data, and prefers newer data once saved', () => {
@@ -171,7 +178,7 @@ describe('loading version 5 data', () => {
   it('keeps everything, and prefers it over older data', () => {
     saveV1([combatant('Old')])
     const saved = saveV5()
-    expect(loadState()).toEqual(saved)
+    expect(loadState()).toEqual(upgraded(saved))
   })
 
   it('does not touch the old data, and prefers newer data once saved', () => {
@@ -183,23 +190,59 @@ describe('loading version 5 data', () => {
   })
 })
 
+describe('loading version 6 data', () => {
+  /** Exactly as version 6 of the app saved it: there was no spotlight mode. */
+  function saveV6() {
+    const state = {
+      encounter: {
+        combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1' }],
+        activeId: 'id-Ann',
+        round: 2,
+        usedNumbers: [{ base: 'goblin', upTo: 1, beyond: [] }],
+      },
+      groups: [
+        { id: 'g1', name: 'Party', members: [{ name: 'Ann', kind: 'pc', formula: '1d20', playerId: 'p1' }] },
+      ],
+      players: [{ id: 'p1', name: 'Sam', color: '#000' }],
+    }
+    localStorage.setItem('cadence:v6', JSON.stringify({ version: 6, state }))
+    return state
+  }
+
+  it('keeps everything, in initiative mode, and prefers it over older data', () => {
+    saveV1([combatant('Old')])
+    const saved = saveV6()
+    expect(loadState()).toEqual(upgraded(saved))
+  })
+
+  it('does not touch the old data, and prefers newer data once saved', () => {
+    saveV6()
+    const old = localStorage.getItem('cadence:v6')
+    saveState({ ...loadState(), groups: [] })
+    expect(localStorage.getItem('cadence:v6')).toBe(old)
+    expect(loadState().groups).toEqual([])
+  })
+})
+
 it('gives version 1 data an empty table too', () => {
   saveV1([combatant('Goblin 2')])
   expect(loadState().players).toEqual([])
 })
 
-it('loads back what it saved, including used numbers, players, links (also in groups), who is out and shared rolls', () => {
+it('loads back what it saved, including used numbers, players, links (also in groups), who is out, shared rolls and the spotlight', () => {
   const state: AppState = {
     ...initialState,
     encounter: {
       ...initialState.encounter,
       combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', out: true, sharedRoll: 's1' }],
       usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [99] }],
+      spotlight: ['id-Ann', 'gm'],
     },
     groups: [
       { id: 'g1', name: 'Party', members: [{ name: 'Ann', kind: 'pc', formula: '1d20', playerId: 'p1' }] },
     ],
     players: [{ id: 'p1', name: 'Sam', color: '#6b9bff' }],
+    turnStyle: 'spotlight',
   }
   saveState(state)
   expect(loadState()).toEqual(state)
