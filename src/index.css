@@ -1,4 +1,7 @@
-/* ---- Design tokens (colours, spacing). Dark mode overrides below. ---- */
+/*
+ * ---- Design tokens (colours, spacing). Dark mode overrides below. ----
+ * e2e/contrast.spec.ts checks that text, field edges and the focus outline stay readable in both modes.
+ */
 :root {
   --bg: #f4f1ea;
   --surface: #fffdf8;
@@ -6,10 +9,13 @@
   --border: #d9d0bd;
   --text: #2a2520;
   --text-muted: #6d6458;
-  --accent: #8b2e2e;
+  --field-border: #8a8070;
+  --accent: #8b2e2e; /* fills, with --accent-text on top */
   --accent-text: #fff;
+  --accent-ink: #8b2e2e; /* accent-coloured text */
   --active-bg: #fbe9c6;
   --active-border: #c98a1a;
+  --focus: #94600c;
   --danger: #a12a2a;
   --pc: #2f6f4f;
   --npc: #3b5b8c;
@@ -36,14 +42,17 @@
     --surface-2: #2b2731;
     --border: #3a3541;
     --text: #ece7df;
-    --text-muted: #a39b8f;
-    --accent: #c9524a;
+    --text-muted: #b8b0a4;
+    --field-border: #918a9c;
+    --accent: #c04840;
+    --accent-ink: #ee8a82;
     --active-bg: #3d3220;
     --active-border: #e0a83a;
-    --danger: #e0645c;
+    --focus: #f0bc55;
+    --danger: #f08c84;
     --pc: #5fbf8f;
     --npc: #7fa3e0;
-    --monster: #e0756c;
+    --monster: #ee8f87;
     --shadow: none;
   }
 }
@@ -79,7 +88,7 @@ h2 {
 .app__header h1 {
   font-size: 1.75rem;
   letter-spacing: 0.02em;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .tagline {
@@ -164,7 +173,7 @@ button.danger {
 }
 
 :focus-visible {
-  outline: 2px solid var(--active-border);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -173,9 +182,14 @@ select {
   width: 100%;
   padding: 8px 10px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   background: var(--bg);
   min-height: 40px;
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1; /* Firefox fades placeholders */
 }
 
 input[aria-invalid='true'] {
@@ -210,7 +224,7 @@ input[aria-invalid='true'] {
 
 .status__round {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .status__turn {
@@ -490,7 +504,7 @@ input[aria-invalid='true'] {
 }
 
 .button-like:focus-within {
-  outline: 2px solid var(--active-border);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -730,7 +744,8 @@ input[aria-invalid='true'] {
 
 .row__player select {
   width: 140px;
-  border-color: var(--player);
+  /* Mixed with the text colour, as the player's colour alone is too faint on some backgrounds. */
+  border-color: color-mix(in srgb, var(--player) 50%, var(--text));
 }
 
 .row__player--none .avatar {
