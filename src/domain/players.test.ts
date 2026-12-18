@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { appReducer, initialState } from './encounter'
-import { initials, nextPlayerColor, onDeckId, PLAYER_COLORS, playerFor } from './players'
-import type { AppState, Combatant, Player } from './types'
+import { initials, nextPlayerColor, onDeckId, PLAYER_COLORS, playerFor, unlinkAbsent } from './players'
+import type { AppState, Combatant, CombatantTemplate, Player } from './types'
 
 const player = (id: string, name = id): Player => ({ id, name, color: '#000' })
 
@@ -62,6 +62,20 @@ describe('players at the table', () => {
     state = appReducer(state, { type: 'clear' })
     expect(state.players).toHaveLength(1)
     expect(state.encounter.combatants).toHaveLength(0)
+  })
+})
+
+describe('unlinkAbsent', () => {
+  it('drops only the links to players who are not at the table', () => {
+    const member = (name: string, playerId?: string): CombatantTemplate => ({
+      name,
+      kind: 'pc',
+      formula: '1d20',
+      ...(playerId && { playerId }),
+    })
+    const result = unlinkAbsent([member('Lyra', 'a'), member('Old', 'gone'), member('Kess')], [player('a')])
+    expect(result).toEqual([member('Lyra', 'a'), member('Old'), member('Kess')])
+    expect(result.map((m) => 'playerId' in m)).toEqual([true, false, false])
   })
 })
 

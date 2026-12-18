@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { appReducer, createCombatants, initialState, rollFor, type Action } from './encounter'
 import { planFormAdd } from './formAdd'
 import { planGroupAdd } from './groupAdd'
-import { sharingWith, toTemplates } from './sharedRoll'
+import { sharingWith, toGroupMembers, toTemplates } from './sharedRoll'
 import type { AppState, CombatantTemplate } from './types'
 
 /** Dice that give 1, 2, 3, ... so every separate roll is different. */
@@ -92,6 +92,17 @@ describe('saving as a group', () => {
       klarg,
       ...[1, 2, 3].map((n) => ({ ...goblin, name: `Goblin ${n}`, sharedRoll: '1' })),
     ])
+  })
+
+  it('remembers the player of each member, and nothing else about this fight', () => {
+    const { id } = byName(fight, 'Klarg')
+    const s = run(fight, { type: 'setPlayer', combatantId: id, playerId: 'p1' })
+    const members = toGroupMembers(s.encounter.combatants)
+    expect(members).toEqual([
+      { ...klarg, playerId: 'p1' },
+      ...toTemplates(fight.encounter.combatants).slice(1),
+    ])
+    expect(members.filter((m) => 'playerId' in m)).toHaveLength(1)
   })
 
   it('forgets a share with only one left', () => {

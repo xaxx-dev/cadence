@@ -34,7 +34,7 @@ export default function App() {
           </section>
           <section className="panel" aria-labelledby="groups-heading">
             <h2 id="groups-heading">Groups</h2>
-            <GroupsPanel groups={groups} encounter={encounter} dispatch={dispatch} />
+            <GroupsPanel groups={groups} encounter={encounter} players={players} dispatch={dispatch} />
           </section>
         </aside>
       </main>

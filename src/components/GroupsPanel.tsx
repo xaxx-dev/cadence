@@ -2,8 +2,9 @@ import { useId, useState, type ChangeEvent, type Dispatch, type FormEvent } from
 import { createCombatants, type Action } from '../domain/encounter'
 import { planGroupAdd } from '../domain/groupAdd'
 import { mergeGroups, parseGroupsFile, serializeGroups } from '../domain/groupFile'
-import { toTemplates } from '../domain/sharedRoll'
-import type { Encounter, Group } from '../domain/types'
+import { unlinkAbsent } from '../domain/players'
+import { toGroupMembers } from '../domain/sharedRoll'
+import type { Encounter, Group, Player } from '../domain/types'
 
 const MAX_IMPORT_BYTES = 1_000_000
 
@@ -28,10 +29,11 @@ function downloadText(text: string, filename: string) {
 interface Props {
   groups: Group[]
   encounter: Encounter
+  players: Player[]
   dispatch: Dispatch<Action>
 }
 
-export function GroupsPanel({ groups, encounter, dispatch }: Props) {
+export function GroupsPanel({ groups, encounter, players, dispatch }: Props) {
   const { combatants, usedNumbers } = encounter
   const [name, setName] = useState('')
   const [notice, setNotice] = useState<Notice>(null)
@@ -44,14 +46,14 @@ export function GroupsPanel({ groups, encounter, dispatch }: Props) {
     const group: Group = {
       id: crypto.randomUUID(),
       name: name.trim(),
-      members: toTemplates(combatants),
+      members: toGroupMembers(combatants),
     }
     dispatch({ type: 'saveGroup', group })
     setName('')
   }
 
   function handleAdd(g: Group) {
-    const { toAdd, renames } = planGroupAdd(g.members, combatants, usedNumbers)
+    const { toAdd, renames } = planGroupAdd(unlinkAbsent(g.members, players), combatants, usedNumbers)
     if (toAdd.length === 0) {
       setNotice({ kind: 'success', text: `Everyone in ${g.name} is already here.` })
       return

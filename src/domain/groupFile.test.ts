@@ -40,6 +40,31 @@ describe('serializeGroups / parseGroupsFile', () => {
     })
   })
 
+  describe('players linked to members', () => {
+    const linked: Group = { ...party, members: party.members.map((m) => ({ ...m, playerId: 'p1' })) }
+
+    it('leaves them out of the file', () => {
+      const text = serializeGroups([linked])
+      expect(text).not.toContain('p1')
+      expect(JSON.parse(text).groups[0].members).toEqual(party.members)
+    })
+
+    it('ignores them in a hand-written file', () => {
+      const groups = [{ name: linked.name, members: linked.members }]
+      const text = JSON.stringify({ format: 'cadence-groups', version: 1, groups })
+      expect(parseGroupsFile(text)).toEqual({
+        ok: true,
+        groups: [{ name: party.name, members: party.members }],
+      })
+    })
+
+    it('still sees its own exported file as a duplicate', () => {
+      const result = parseGroupsFile(serializeGroups([linked]))
+      if (!result.ok) throw new Error(result.error)
+      expect(mergeGroups([linked], result.groups, newId)).toEqual({ added: [], skipped: 1 })
+    })
+  })
+
   describe('shared rolls', () => {
     const member = (name: string, sharedRoll?: unknown) => ({
       name,

@@ -6,17 +6,24 @@ import { initialState } from '../domain/encounter'
 import { recordMonsters } from '../domain/numbering'
 import type { AppState, Encounter } from '../domain/types'
 
-export const STORAGE_KEY = 'cadence:v5'
+export const STORAGE_KEY = 'cadence:v6'
 /**
  * Older versions' keys: only read, never changed, so if a newer version ever has to be rolled back,
  * that data is still there.
  */
+const V5_KEY = 'cadence:v5'
 const V4_KEY = 'cadence:v4'
 const V3_KEY = 'cadence:v3'
 const V2_KEY = 'cadence:v2'
 const V1_KEY = 'cadence:v1'
 
 interface Stored {
+  version: 6
+  state: AppState
+}
+
+/** Version 5 groups did not remember players. A missing `playerId` means unassigned, so the data is the same. */
+interface StoredV5 {
   version: 5
   state: AppState
 }
@@ -45,7 +52,7 @@ interface StoredV1 {
   state: Omit<AppState, 'encounter' | 'players'> & { encounter: Omit<Encounter, 'usedNumbers'> }
 }
 
-function looksValid(value: unknown): value is Stored | StoredV4 | StoredV3 | StoredV2 | StoredV1 {
+function looksValid(value: unknown): value is Stored | StoredV5 | StoredV4 | StoredV3 | StoredV2 | StoredV1 {
   if (typeof value !== 'object' || value === null) return false
   const v = value as Partial<Stored>
   const version = (value as { version?: unknown }).version
@@ -53,7 +60,9 @@ function looksValid(value: unknown): value is Stored | StoredV4 | StoredV3 | Sto
   const versionOk =
     version === 1 ||
     (version === 2 && hasUsedNumbers) ||
-    ((version === 3 || version === 4 || version === 5) && hasUsedNumbers && Array.isArray(v.state?.players))
+    ((version === 3 || version === 4 || version === 5 || version === 6) &&
+      hasUsedNumbers &&
+      Array.isArray(v.state?.players))
   return (
     versionOk &&
     typeof v.state === 'object' &&
@@ -80,6 +89,7 @@ export function loadState(): AppState {
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(V5_KEY) ??
       localStorage.getItem(V4_KEY) ??
       localStorage.getItem(V3_KEY) ??
       localStorage.getItem(V2_KEY) ??
@@ -98,7 +108,7 @@ export function loadState(): AppState {
 
 export function saveState(state: AppState): void {
   try {
-    const stored: Stored = { version: 5, state }
+    const stored: Stored = { version: 6, state }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // Storage full or blocked: the app still works, it just won't remember.
