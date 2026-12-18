@@ -61,6 +61,7 @@ export function InitiativeList({ encounter, players, dispatch }: Props) {
               player={playerFor(c, players)}
               onSetPlayer={(playerId) => dispatch({ type: 'setPlayer', combatantId: c.id, playerId })}
               onReroll={() => dispatch({ type: 'applyRolls', rolls: rollFor([c]), startCombat: false })}
+              onEdit={(changes) => dispatch({ type: 'editCombatant', id: c.id, changes })}
               onRemove={() => dispatch({ type: 'remove', id: c.id })}
               onSetInitiative={(initiative) => dispatch({ type: 'setInitiative', id: c.id, initiative })}
             />

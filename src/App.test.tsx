@@ -380,3 +380,94 @@ describe('players at the table', () => {
     expect(screen.getByLabelText('Played by, for Lyra')).toHaveValue('')
   })
 })
+
+describe('editing a combatant', () => {
+  const editForm = (name: string) => within(screen.getByRole('form', { name: `Edit ${name}` }))
+
+  /** Bob (10) then Alise (5), in a started fight on Alise's turn. */
+  async function startFight(user: ReturnType<typeof userEvent.setup>) {
+    render(<App />)
+    await addCombatant(user, 'Alise', '5')
+    await addCombatant(user, 'Bob', '10')
+    await user.click(screen.getByRole('button', { name: /start/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+  }
+
+  it('fixes a name, type and formula, keeping initiative and turn until the next roll', async () => {
+    const user = userEvent.setup()
+    await startFight(user)
+
+    await user.click(screen.getByRole('button', { name: 'Edit Alise' }))
+    const form = editForm('Alise')
+    expect(form.getByLabelText('Name')).toHaveFocus()
+    expect(form.getByLabelText('Name')).toHaveValue('Alise')
+    expect(form.getByLabelText('Type')).toHaveValue('pc')
+    expect(form.getByLabelText('Initiative roll')).toHaveValue('5')
+
+    await user.clear(form.getByLabelText('Name'))
+    await user.type(form.getByLabelText('Name'), ' Alice ')
+    await user.selectOptions(form.getByLabelText('Type'), 'NPC')
+    await user.clear(form.getByLabelText('Initiative roll'))
+    await user.type(form.getByLabelText('Initiative roll'), '17')
+    await user.click(form.getByRole('button', { name: 'Save changes' }))
+
+    expect(screen.queryByRole('form', { name: /^Edit/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Alice' })).toHaveFocus()
+    expect(rowNames()).toEqual(['Bob', 'Alice'])
+    expect(screen.getByText('Alice’s turn')).toBeInTheDocument()
+    expect(screen.getByLabelText('Initiative for Alice')).toHaveValue(5)
+    expect(within(screen.getAllByTestId('combatant-row')[1]).getByText('NPC')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Re-roll Alice' }))
+    expect(screen.getByLabelText('Initiative for Alice')).toHaveValue(17)
+  })
+
+  it('does not save an empty name or an invalid formula', async () => {
+    const user = userEvent.setup()
+    await startFight(user)
+    await user.click(screen.getByRole('button', { name: 'Edit Bob' }))
+    const form = editForm('Bob')
+    const save = form.getByRole('button', { name: 'Save changes' })
+
+    await user.clear(form.getByLabelText('Name'))
+    await user.type(form.getByLabelText('Name'), '  ')
+    expect(save).toBeDisabled()
+    expect(form.getByText('Enter a name')).toBeInTheDocument()
+
+    await user.type(form.getByLabelText('Name'), 'Rob')
+    await user.type(form.getByLabelText('Initiative roll'), 'd')
+    expect(save).toBeDisabled()
+    expect(form.getByText('Not a valid dice formula')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(rowNames()).toEqual(['Bob', 'Alise'])
+  })
+
+  it('leaves everything unchanged on Cancel or Escape', async () => {
+    const user = userEvent.setup()
+    await startFight(user)
+
+    await user.click(screen.getByRole('button', { name: 'Edit Bob' }))
+    await user.type(editForm('Bob').getByLabelText('Name'), 'by')
+    await user.click(editForm('Bob').getByRole('button', { name: 'Cancel' }))
+    expect(rowNames()).toEqual(['Bob', 'Alise'])
+
+    await user.click(screen.getByRole('button', { name: 'Edit Bob' }))
+    // The earlier typing is gone, not kept as a draft.
+    expect(editForm('Bob').getByLabelText('Name')).toHaveValue('Bob')
+    await user.type(editForm('Bob').getByLabelText('Name'), 'by')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('form', { name: /^Edit/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Bob' })).toHaveFocus()
+    expect(rowNames()).toEqual(['Bob', 'Alise'])
+  })
+
+  it('can be undone in one step', async () => {
+    const user = userEvent.setup()
+    await startFight(user)
+    await user.click(screen.getByRole('button', { name: 'Edit Bob' }))
+    await user.type(editForm('Bob').getByLabelText('Name'), 'by{Enter}')
+    expect(rowNames()).toEqual(['Bobby', 'Alise'])
+    await user.click(screen.getByRole('button', { name: /undo/i }))
+    expect(rowNames()).toEqual(['Bob', 'Alise'])
+  })
+})

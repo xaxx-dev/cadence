@@ -320,6 +320,27 @@ input[aria-invalid='true'] {
   display: flex;
 }
 
+/* The edit form opens on its own line inside the row. */
+.row__edit {
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.row__edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.row__edit .button-row {
+  margin-top: 6px;
+}
+
+.row__edit .button-row > button {
+  flex: 0 1 auto;
+}
+
 .badge {
   font-size: 0.7rem;
   font-weight: 700;
@@ -377,6 +398,10 @@ input[aria-invalid='true'] {
 
 .form button[type='submit'] {
   margin-top: 6px;
+}
+
+.row__edit .button-row > button[type='submit'] {
+  margin-top: 0;
 }
 
 .form--inline {
@@ -711,18 +736,28 @@ input[aria-invalid='true'] {
   color: var(--text-muted);
 }
 
-/* On a phone the picker gets its own line under the name, and seats sit two to a row. */
+/* On a phone the picker and buttons get their own line under the name, and seats sit two to a row. */
 @media (max-width: 520px) {
   .seats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .row,
   .row:has(.row__player) {
     grid-template-columns: auto 64px minmax(0, 1fr) auto;
   }
 
+  .row__info {
+    grid-column: 3 / -1;
+  }
+
   .row__player {
-    grid-column: 2 / -1;
+    grid-column: 1 / 4;
+    grid-row: 2;
+  }
+
+  .row__actions {
+    grid-column: 4;
     grid-row: 2;
   }
 

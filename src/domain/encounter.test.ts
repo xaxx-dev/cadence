@@ -6,8 +6,9 @@ import {
   initialState,
   insertByInitiative,
   sortByInitiative,
+  type Action,
 } from './encounter'
-import type { AppState, Combatant } from './types'
+import type { AppState, Combatant, CombatantTemplate } from './types'
 
 function c(id: string, initiative: number | null): Combatant {
   return { id, name: id, kind: 'pc', formula: '1d20', initiative }
@@ -139,5 +140,71 @@ describe('groups', () => {
     )
     expect(s.groups).toEqual([existing, imported])
     expect(appReducer(s, { type: 'importGroups', groups: [] })).toBe(s)
+  })
+})
+
+describe('editCombatant', () => {
+  const monster = (id: string, name: string, initiative: number): Combatant => ({
+    ...c(id, initiative),
+    name,
+    kind: 'monster',
+    rollDetail: `${initiative}`,
+  })
+  /** Round 2, Goblin 2's turn, reached by normal play. */
+  const fight = [
+    { type: 'addCombatants', combatants: [monster('g1', 'Goblin 1', 15), monster('g2', 'Goblin 2', 10)] },
+    { type: 'next' },
+    { type: 'next' },
+    { type: 'next' },
+    { type: 'next' },
+  ].reduce((s, action) => appReducer(s, action as Action), initialState)
+
+  const edit = (id: string, changes: Partial<CombatantTemplate>): Action => {
+    const { name, kind, formula } = fight.encounter.combatants.find((x) => x.id === id)!
+    return { type: 'editCombatant', id, changes: { name, kind, formula, ...changes } }
+  }
+
+  it('changes name, type and formula but not initiative, place or turn', () => {
+    const s = appReducer(fight, edit('g2', { name: 'Klarg', kind: 'npc', formula: '1d20+9' }))
+    expect(s.encounter).toMatchObject({ activeId: 'g2', round: 2 })
+    expect(s.encounter.combatants).toEqual([
+      fight.encounter.combatants[0],
+      { ...fight.encounter.combatants[1], name: 'Klarg', kind: 'npc', formula: '1d20+9' },
+    ])
+  })
+
+  it('keeps the player link', () => {
+    const linked = appReducer(fight, { type: 'setPlayer', combatantId: 'g1', playerId: 'p1' })
+    const s = appReducer(linked, edit('g1', { name: 'Lyra' }))
+    expect(s.encounter.combatants[0].playerId).toBe('p1')
+  })
+
+  it('remembers the new monster number, and the old one stays used', () => {
+    const s = appReducer(fight, edit('g2', { name: 'Goblin 3' }))
+    expect(s.encounter.usedNumbers).toEqual([{ base: 'goblin', upTo: 3, beyond: [] }])
+  })
+
+  it('starts remembering numbers when something becomes a monster', () => {
+    const pc = appReducer(initialState, {
+      type: 'addCombatants',
+      combatants: [{ ...c('o', 5), name: 'Orc 1' }],
+    })
+    const s = appReducer(pc, {
+      type: 'editCombatant',
+      id: 'o',
+      changes: { name: 'Orc 1', kind: 'monster', formula: '1d20' },
+    })
+    expect(s.encounter.usedNumbers).toEqual([{ base: 'orc', upTo: 1, beyond: [] }])
+  })
+
+  it('forgets used numbers when no monster is left', () => {
+    const one = appReducer(fight, edit('g1', { kind: 'npc' }))
+    expect(one.encounter.usedNumbers).not.toEqual([])
+    expect(appReducer(one, edit('g2', { kind: 'npc' })).encounter.usedNumbers).toEqual([])
+  })
+
+  it('does nothing when nothing changed or the combatant is gone', () => {
+    expect(appReducer(fight, edit('g1', {}))).toBe(fight)
+    expect(appReducer(fight, { ...edit('g1', { name: 'X' }), id: 'gone' } as Action)).toBe(fight)
   })
 })
