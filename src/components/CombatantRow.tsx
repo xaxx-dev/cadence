@@ -24,6 +24,7 @@ interface Props {
   onSetPlayer: (playerId: string | null) => void
   onReroll: () => void
   onEdit: (changes: CombatantTemplate) => void
+  onSetOut: (out: boolean) => void
   onRemove: () => void
   onSetInitiative: (value: number | null) => void
 }
@@ -38,10 +39,11 @@ export function CombatantRow(props: Props) {
     onSetPlayer,
     onReroll,
     onEdit,
+    onSetOut,
     onRemove,
     onSetInitiative,
   } = props
-  const { name, kind, formula, initiative, rollDetail } = combatant
+  const { name, kind, formula, initiative, rollDetail, out = false } = combatant
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: combatant.id })
   const [editing, setEditing] = useState(false)
@@ -58,6 +60,7 @@ export function CombatantRow(props: Props) {
     active && 'row--active',
     onDeck && 'row--deck',
     player && 'row--played',
+    out && 'row--out',
     isDragging && 'row--dragging',
   ]
     .filter(Boolean)
@@ -101,6 +104,7 @@ export function CombatantRow(props: Props) {
         <div className="row__title">
           <span className="row__name">{name}</span>
           <span className={`badge badge--${kind}`}>{KIND_LABEL[kind]}</span>
+          {out && <span className="badge">Out</span>}
           {onDeck && <span className="row__deck">On deck</span>}
         </div>
         <div className="row__detail">{rollDetail ?? formula}</div>
@@ -146,6 +150,15 @@ export function CombatantRow(props: Props) {
           title="Edit"
         >
           ✎
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => onSetOut(!out)}
+          aria-label={out ? `Bring ${name} back into the fight` : `Take ${name} out of the fight`}
+          title={out ? 'Bring back into the fight' : 'Take out of the fight'}
+        >
+          {out ? '↩' : '⊘'}
         </button>
         <button
           type="button"

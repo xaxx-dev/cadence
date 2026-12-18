@@ -40,6 +40,7 @@ describe('undo', () => {
     ['roll all', { type: 'applyRolls', rolls: { a: roll(1), b: roll(2) }, startCombat: true }],
     ['re-roll one', { type: 'applyRolls', rolls: { a: roll(1) }, startCombat: false }],
     ['set initiative', type('a', 3)],
+    ['mark the active one out', { type: 'setOut', id: 'b', out: true }],
     ['edit', { type: 'editCombatant', id: 'a', changes: { name: 'Ann', kind: 'npc', formula: '2d6' } }],
     ['move', { type: 'move', id: 'a', overId: 'b' }],
     ['remove the active one', { type: 'remove', id: 'b' }],

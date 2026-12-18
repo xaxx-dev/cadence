@@ -25,6 +25,8 @@ export type Action =
   | { type: 'setInitiative'; id: string; initiative: number | null }
   /** Change what a combatant is. Its initiative, place in the order, turn and player stay the same. */
   | { type: 'editCombatant'; id: string; changes: CombatantTemplate }
+  /** Take a combatant out of the fight, or bring it back. Taking out the active one passes the turn on. */
+  | { type: 'setOut'; id: string; out: boolean }
   | { type: 'sort' }
   /** Drag-and-drop: move combatant `id` to where `overId` currently is. */
   | { type: 'move'; id: string; overId: string }
@@ -89,6 +91,32 @@ function usedNumbersFor(combatants: Combatant[], used: UsedNumbers[]): UsedNumbe
   return combatants.some((c) => c.kind === 'monster') ? recordMonsters(used, combatants) : []
 }
 
+/** Whose turn it is, or undefined before combat starts and while everyone is out of the fight. */
+export function activeCombatant({ combatants, activeId }: Encounter): Combatant | undefined {
+  return combatants.find((c) => c.id === activeId && !c.out)
+}
+
+/**
+ * The nearest combatant in the fight after (1) or before (-1) position `from`, going round the list and
+ * ending at `from` itself. `wrapped` means it went past the end, into another round. null = everyone is out.
+ */
+function findTurn(list: Combatant[], from: number, by: -1 | 1): { id: string; wrapped: boolean } | null {
+  for (let k = 1; k <= list.length; k++) {
+    const pos = from + by * k
+    const c = list[(pos + list.length) % list.length]
+    if (!c.out) return { id: c.id, wrapped: pos < 0 || pos >= list.length }
+  }
+  return null
+}
+
+/** If it was nobody's turn because everyone was out, gives it to someone who is in now. Same round. */
+function resumeTurn(encounter: Encounter): Encounter {
+  const idx = encounter.combatants.findIndex((c) => c.id === encounter.activeId)
+  if (idx === -1 || !encounter.combatants[idx].out) return encounter
+  const turn = findTurn(encounter.combatants, idx, 1)
+  return turn ? { ...encounter, activeId: turn.id } : encounter
+}
+
 function withEncounter(state: AppState, encounter: Encounter): AppState {
   return { ...state, encounter }
 }
@@ -103,7 +131,7 @@ export function appReducer(state: AppState, action: Action): AppState {
       const renamed = list.map((c) => (c.id in renames ? { ...c, name: renames[c.id] } : c))
       const combatants = action.combatants.reduce(insertByInitiative, renamed)
       const usedNumbers = recordMonsters(encounter.usedNumbers, combatants)
-      return withEncounter(state, { ...encounter, combatants, usedNumbers })
+      return withEncounter(state, resumeTurn({ ...encounter, combatants, usedNumbers }))
     }
 
     case 'applyRolls': {
@@ -116,7 +144,7 @@ export function appReducer(state: AppState, action: Action): AppState {
       return withEncounter(state, {
         ...encounter,
         combatants: sorted,
-        activeId: sorted[0]?.id ?? null,
+        activeId: (sorted.find((c) => !c.out) ?? sorted[0])?.id ?? null,
         round: 1,
       })
     }
@@ -140,6 +168,18 @@ export function appReducer(state: AppState, action: Action): AppState {
       })
     }
 
+    case 'setOut': {
+      const idx = list.findIndex((c) => c.id === action.id)
+      if (idx === -1 || Boolean(list[idx].out) === action.out) return state
+      const combatants = list.map((c) => (c.id === action.id ? { ...c, out: action.out } : c))
+      const changed = { ...encounter, combatants }
+      if (!action.out) return withEncounter(state, resumeTurn(changed))
+      const turn = encounter.activeId === action.id ? findTurn(combatants, idx, 1) : null
+      if (!turn) return withEncounter(state, changed)
+      const round = turn.wrapped ? encounter.round + 1 : encounter.round
+      return withEncounter(state, { ...changed, activeId: turn.id, round })
+    }
+
     case 'sort':
       return withEncounter(state, { ...encounter, combatants: sortByInitiative(list) })
 
@@ -157,32 +197,30 @@ export function appReducer(state: AppState, action: Action): AppState {
       let activeId = encounter.activeId
       if (activeId === action.id) {
         // Hand the turn to whoever was next in line.
-        activeId = combatants.length === 0 ? null : combatants[idx % combatants.length].id
+        const turn = findTurn(combatants, idx - 1, 1)
+        activeId = turn?.id ?? combatants[idx % combatants.length]?.id ?? null
       }
       const usedNumbers = usedNumbersFor(combatants, encounter.usedNumbers)
       return withEncounter(state, { ...encounter, combatants, activeId, usedNumbers })
     }
 
     case 'next': {
-      if (list.length === 0) return state
+      // Before combat starts idx is -1, so the search begins at the top.
       const idx = list.findIndex((c) => c.id === encounter.activeId)
-      if (idx === -1) return withEncounter(state, { ...encounter, activeId: list[0].id })
-      if (idx === list.length - 1) {
-        return withEncounter(state, { ...encounter, activeId: list[0].id, round: encounter.round + 1 })
-      }
-      return withEncounter(state, { ...encounter, activeId: list[idx + 1].id })
+      const turn = findTurn(list, idx, 1)
+      if (!turn) return state
+      const round = turn.wrapped ? encounter.round + 1 : encounter.round
+      return withEncounter(state, { ...encounter, activeId: turn.id, round })
     }
 
     case 'prev': {
       const idx = list.findIndex((c) => c.id === encounter.activeId)
       if (idx === -1) return state
-      if (idx > 0) return withEncounter(state, { ...encounter, activeId: list[idx - 1].id })
+      const turn = findTurn(list, idx, -1)
+      if (!turn) return state
+      if (!turn.wrapped) return withEncounter(state, { ...encounter, activeId: turn.id })
       if (encounter.round === 1) return state // can't go back before the start of combat
-      return withEncounter(state, {
-        ...encounter,
-        activeId: list[list.length - 1].id,
-        round: encounter.round - 1,
-      })
+      return withEncounter(state, { ...encounter, activeId: turn.id, round: encounter.round - 1 })
     }
 
     case 'clear':

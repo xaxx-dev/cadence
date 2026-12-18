@@ -37,7 +37,7 @@ export function playerFor(c: Combatant, players: Player[]): Player | undefined {
 
 /**
  * Who should get ready: the next combatant after the active one (wrapping to the top) that a player at
- * the table runs. null before combat starts, or when nobody else has a player.
+ * the table runs, skipping those out of the fight. null before combat starts, or when nobody else has a player.
  */
 export function onDeckId(encounter: Encounter, players: Player[]): string | null {
   const { combatants, activeId } = encounter
@@ -45,7 +45,7 @@ export function onDeckId(encounter: Encounter, players: Player[]): string | null
   if (idx === -1) return null
   for (let k = 1; k < combatants.length; k++) {
     const c = combatants[(idx + k) % combatants.length]
-    if (playerFor(c, players)) return c.id
+    if (!c.out && playerFor(c, players)) return c.id
   }
   return null
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activeCombatant,
   appReducer,
   createCombatants,
   expandCount,
@@ -206,5 +207,105 @@ describe('editCombatant', () => {
   it('does nothing when nothing changed or the combatant is gone', () => {
     expect(appReducer(fight, edit('g1', {}))).toBe(fight)
     expect(appReducer(fight, { ...edit('g1', { name: 'X' }), id: 'gone' } as Action)).toBe(fight)
+  })
+})
+
+describe('out of the fight', () => {
+  const out = (id: string): Action => ({ type: 'setOut', id, out: true })
+  const back = (id: string): Action => ({ type: 'setOut', id, out: false })
+  const next: Action = { type: 'next' }
+  const prev: Action = { type: 'prev' }
+  const run = (s: AppState, ...actions: Action[]) => actions.reduce(appReducer, s)
+  const turn = (s: AppState) => [s.encounter.activeId, s.encounter.round]
+
+  /** a (20), b (15), c (10), started: a's turn in round 1. */
+  const fight = run(
+    initialState,
+    { type: 'addCombatants', combatants: [c('a', 20), c('b', 15), c('c', 10)] },
+    next,
+  )
+
+  it('keeps the row in place and can bring it back', () => {
+    const s = run(fight, out('b'))
+    expect(ids(s)).toEqual(['a', 'b', 'c'])
+    expect(s.encounter.combatants.map((x) => Boolean(x.out))).toEqual([false, true, false])
+    expect(turn(s)).toEqual(['a', 1])
+    expect(turn(run(s, back('b'), next))).toEqual(['b', 1])
+  })
+
+  it('Next and Prev skip it', () => {
+    const s = run(fight, out('b'), next)
+    expect(turn(s)).toEqual(['c', 1])
+    expect(turn(run(s, prev))).toEqual(['a', 1])
+  })
+
+  it('counts rounds correctly when the last one is out', () => {
+    const s = run(fight, out('c'), next, next)
+    expect(turn(s)).toEqual(['a', 2])
+    expect(turn(run(s, prev))).toEqual(['b', 1])
+  })
+
+  it('counts rounds correctly when the first one is out', () => {
+    const s = run(fight, out('a'))
+    expect(turn(s)).toEqual(['b', 1])
+    expect(turn(run(s, prev))).toEqual(['b', 1]) // never before the start of combat
+    expect(turn(run(s, next, next))).toEqual(['b', 2])
+    expect(turn(run(s, next, next, prev))).toEqual(['c', 1])
+  })
+
+  it('gives the only one left a turn every round', () => {
+    expect(turn(run(fight, out('b'), out('c'), next))).toEqual(['a', 2])
+  })
+
+  it('passes the turn on when the active one is marked out, into a new round after the last', () => {
+    expect(turn(run(fight, next, out('b')))).toEqual(['c', 1])
+    expect(turn(run(fight, next, next, out('c')))).toEqual(['a', 2])
+  })
+
+  it('starts with the first one that is in', () => {
+    const notStarted = run(initialState, { type: 'addCombatants', combatants: [c('a', 20), c('b', 15)] })
+    expect(turn(run(notStarted, out('a')))).toEqual([null, 1])
+    expect(turn(run(notStarted, out('a'), next))).toEqual(['b', 1])
+  })
+
+  describe('when everyone is out', () => {
+    // Round 2 when the last one goes out.
+    const allOut = run(fight, next, next, next, out('b'), out('c'), out('a'))
+
+    it('is nobody’s turn, and Next and Prev do nothing', () => {
+      expect(activeCombatant(allOut.encounter)).toBeUndefined()
+      expect(allOut.encounter.round).toBe(2)
+      expect(run(allOut, next)).toBe(allOut)
+      expect(run(allOut, prev)).toBe(allOut)
+    })
+
+    it('gives the turn to whoever comes back or joins, in the same round', () => {
+      expect(turn(run(allOut, back('c')))).toEqual(['c', 2])
+      const joined = run(allOut, { type: 'addCombatants', combatants: [c('x', 12)] })
+      expect(turn(joined)).toEqual(['x', 2])
+    })
+  })
+
+  it('Roll all keeps them out and starts with the first one that is in', () => {
+    const rolls = { a: { total: 5, detail: '' }, b: { total: 20, detail: '' }, c: { total: 9, detail: '' } }
+    const s = run(fight, out('b'), { type: 'applyRolls', rolls, startCombat: true })
+    expect(ids(s)).toEqual(['b', 'c', 'a'])
+    expect(s.encounter.combatants[0].out).toBe(true)
+    expect(turn(s)).toEqual(['c', 1])
+  })
+
+  it('removing the active one passes the turn over those who are out', () => {
+    expect(turn(run(fight, out('b'), { type: 'remove', id: 'a' }))).toEqual(['c', 1])
+  })
+
+  it('removing the active one when the rest are out leaves it nobody’s turn', () => {
+    const s = run(fight, out('b'), out('c'), { type: 'remove', id: 'a' })
+    expect(activeCombatant(s.encounter)).toBeUndefined()
+    expect(turn(run(s, back('c')))).toEqual(['c', 1])
+  })
+
+  it('does nothing when nothing changed or the combatant is gone', () => {
+    expect(run(fight, back('a'))).toBe(fight)
+    expect(run(fight, out('gone'))).toBe(fight)
   })
 })

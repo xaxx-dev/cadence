@@ -485,3 +485,66 @@ describe('editing a combatant', () => {
     expect(rowNames()).toEqual(['Bob', 'Alise'])
   })
 })
+
+describe('out of the fight', () => {
+  const rowOf = (name: string) =>
+    within(screen.getAllByTestId('combatant-row').find((r) => within(r).queryByText(name))!)
+
+  /** Cal (15), Bob (10), Ann (5), started: Cal's turn. */
+  async function startFight(user: ReturnType<typeof userEvent.setup>) {
+    const view = render(<App />)
+    await addCombatant(user, 'Ann', '5')
+    await addCombatant(user, 'Bob', '10')
+    await addCombatant(user, 'Cal', '15')
+    await user.click(screen.getByRole('button', { name: /start/i }))
+    return view
+  }
+
+  it('marks a combatant out, skips it, remembers that after a reload, and brings it back', async () => {
+    const user = userEvent.setup()
+    const { unmount } = await startFight(user)
+
+    await user.click(screen.getByRole('button', { name: 'Take Bob out of the fight' }))
+    expect(screen.getByRole('button', { name: 'Bring Bob back into the fight' })).toHaveFocus()
+    expect(rowNames()).toEqual(['Cal', 'Bob', 'Ann'])
+    expect(rowOf('Bob').getByText('Out')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    expect(screen.getByText('Ann’s turn')).toBeInTheDocument()
+
+    unmount()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Bring Bob back into the fight' }))
+    expect(rowOf('Bob').queryByText('Out')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /prev/i }))
+    expect(screen.getByText('Bob’s turn')).toBeInTheDocument()
+  })
+
+  it('says so when everyone is out, until someone comes back', async () => {
+    const user = userEvent.setup()
+    await startFight(user)
+    for (const name of ['Ann', 'Bob', 'Cal']) {
+      await user.click(screen.getByRole('button', { name: `Take ${name} out of the fight` }))
+    }
+    expect(screen.getByText('Everyone is out of the fight')).toBeInTheDocument()
+    expect(screen.getByText('Round 1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /prev/i })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Bring Ann back into the fight' }))
+    expect(screen.getByText('Ann’s turn')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /next/i })).toBeEnabled()
+  })
+
+  it('does not call a player whose character is out', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByLabelText(/add players/i), 'Sam')
+    await user.click(screen.getByRole('button', { name: 'Seat' }))
+    await addCombatant(user, 'Lyra', '12')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Sam')
+    await user.click(screen.getByRole('button', { name: /start/i }))
+    expect(screen.getByText('Your turn')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Take Lyra out of the fight' }))
+    expect(screen.queryByText('Your turn')).not.toBeInTheDocument()
+  })
+})
