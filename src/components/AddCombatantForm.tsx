@@ -18,6 +18,7 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
   const [kind, setKind] = useState<CombatantKind>('pc')
   const [count, setCount] = useState(1)
   const [autoRoll, setAutoRoll] = useState(true)
+  const [rollOnce, setRollOnce] = useState(false)
   const [playerId, setPlayerId] = useState('')
   const id = useId()
 
@@ -34,7 +35,12 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!canSubmit) return
-    const template = { name: name.trim(), kind, formula: formula.trim() }
+    const template = {
+      name: name.trim(),
+      kind,
+      formula: formula.trim(),
+      ...(rollOnce && count > 1 && { sharedRoll: 'new' }),
+    }
     const { toAdd, renames } = planFormAdd(template, count, encounter.combatants, encounter.usedNumbers)
     const combatants = createCombatants(toAdd, { roll: autoRoll }).map((c) =>
       chosen ? { ...c, playerId: chosen } : c,
@@ -108,6 +114,12 @@ export function AddCombatantForm({ encounter, players, dispatch }: Props) {
         <input type="checkbox" checked={autoRoll} onChange={(e) => setAutoRoll(e.target.checked)} />
         Roll initiative now
       </label>
+      {count > 1 && (
+        <label className="checkbox">
+          <input type="checkbox" checked={rollOnce} onChange={(e) => setRollOnce(e.target.checked)} />
+          Roll once for all
+        </label>
+      )}
 
       <button type="submit" className="primary" disabled={!canSubmit}>
         Add

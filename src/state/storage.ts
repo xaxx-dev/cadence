@@ -6,16 +6,23 @@ import { initialState } from '../domain/encounter'
 import { recordMonsters } from '../domain/numbering'
 import type { AppState, Encounter } from '../domain/types'
 
-export const STORAGE_KEY = 'cadence:v4'
+export const STORAGE_KEY = 'cadence:v5'
 /**
  * Older versions' keys: only read, never changed, so if a newer version ever has to be rolled back,
  * that data is still there.
  */
+const V4_KEY = 'cadence:v4'
 const V3_KEY = 'cadence:v3'
 const V2_KEY = 'cadence:v2'
 const V1_KEY = 'cadence:v1'
 
 interface Stored {
+  version: 5
+  state: AppState
+}
+
+/** Version 4 had no shared rolls. A missing `sharedRoll` means rolling alone, so the data is the same. */
+interface StoredV4 {
   version: 4
   state: AppState
 }
@@ -38,7 +45,7 @@ interface StoredV1 {
   state: Omit<AppState, 'encounter' | 'players'> & { encounter: Omit<Encounter, 'usedNumbers'> }
 }
 
-function looksValid(value: unknown): value is Stored | StoredV3 | StoredV2 | StoredV1 {
+function looksValid(value: unknown): value is Stored | StoredV4 | StoredV3 | StoredV2 | StoredV1 {
   if (typeof value !== 'object' || value === null) return false
   const v = value as Partial<Stored>
   const version = (value as { version?: unknown }).version
@@ -46,7 +53,7 @@ function looksValid(value: unknown): value is Stored | StoredV3 | StoredV2 | Sto
   const versionOk =
     version === 1 ||
     (version === 2 && hasUsedNumbers) ||
-    ((version === 3 || version === 4) && hasUsedNumbers && Array.isArray(v.state?.players))
+    ((version === 3 || version === 4 || version === 5) && hasUsedNumbers && Array.isArray(v.state?.players))
   return (
     versionOk &&
     typeof v.state === 'object' &&
@@ -73,15 +80,16 @@ export function loadState(): AppState {
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(V4_KEY) ??
       localStorage.getItem(V3_KEY) ??
       localStorage.getItem(V2_KEY) ??
       localStorage.getItem(V1_KEY)
     if (!raw) return initialState
     const parsed: unknown = JSON.parse(raw)
     if (!looksValid(parsed)) return initialState
-    if (parsed.version === 4 || parsed.version === 3) return parsed.state
-    const older = parsed.version === 1 ? migrateV1(parsed) : parsed.state
-    return { ...older, players: [] }
+    if (parsed.version === 1) return { ...migrateV1(parsed), players: [] }
+    if (parsed.version === 2) return { ...parsed.state, players: [] }
+    return parsed.state
   } catch {
     // Storage blocked (private mode) or corrupted JSON: start fresh.
     return initialState
@@ -90,7 +98,7 @@ export function loadState(): AppState {
 
 export function saveState(state: AppState): void {
   try {
-    const stored: Stored = { version: 4, state }
+    const stored: Stored = { version: 5, state }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // Storage full or blocked: the app still works, it just won't remember.

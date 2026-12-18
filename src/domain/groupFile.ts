@@ -4,8 +4,10 @@
  *
  * File shape (ids are deliberately left out; they are local to one browser):
  *   { "format": "cadence-groups", "version": 1, "exportedAt": "...", "groups": [{ "name", "members": [...] }] }
+ * Members with the same "sharedRoll" share one initiative roll. Files from before that existed have none.
  */
 import { isValidFormula } from './dice'
+import { toTemplates } from './sharedRoll'
 import type { CombatantKind, CombatantTemplate, Group } from './types'
 
 export const FILE_FORMAT = 'cadence-groups'
@@ -25,7 +27,7 @@ export function serializeGroups(groups: Group[], now: Date = new Date()): string
     exportedAt: now.toISOString(),
     groups: groups.map(({ name, members }) => ({
       name,
-      members: members.map(({ name, kind, formula }) => ({ name, kind, formula })),
+      members: toTemplates(members),
     })),
   }
   return JSON.stringify(file, null, 2) + '\n'
@@ -68,9 +70,14 @@ export function parseGroupsFile(text: string): ParseResult {
       if (typeof m.formula !== 'string' || !isValidFormula(m.formula)) {
         return { ok: false, error: `${at} (“${m.name}”) has an invalid dice formula “${String(m.formula)}”.` }
       }
-      members.push({ name: m.name.trim(), kind: m.kind as CombatantKind, formula: m.formula.trim() })
+      members.push({
+        name: m.name.trim(),
+        kind: m.kind as CombatantKind,
+        formula: m.formula.trim(),
+        ...(isNonEmptyString(m.sharedRoll) && { sharedRoll: m.sharedRoll }),
+      })
     }
-    groups.push({ name: g.name.trim(), members })
+    groups.push({ name: g.name.trim(), members: toTemplates(members) })
   }
   return { ok: true, groups }
 }
@@ -80,7 +87,13 @@ const normalize = (name: string) => name.trim().toLowerCase()
 function sameMembers(a: CombatantTemplate[], b: CombatantTemplate[]): boolean {
   return (
     a.length === b.length &&
-    a.every((m, i) => m.name === b[i].name && m.kind === b[i].kind && m.formula === b[i].formula)
+    a.every(
+      (m, i) =>
+        m.name === b[i].name &&
+        m.kind === b[i].kind &&
+        m.formula === b[i].formula &&
+        m.sharedRoll === b[i].sharedRoll,
+    )
   )
 }
 

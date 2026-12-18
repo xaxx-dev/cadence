@@ -152,3 +152,29 @@ test('take a combatant out of the fight and bring it back', async ({ page }) => 
   await page.getByRole('button', { name: /next/i }).click()
   await expect(page.getByText('Rogue’s turn')).toBeVisible()
 })
+
+test('minions share one roll, also from a saved group after a reload', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.goto('/')
+  await page.getByLabel('Type').selectOption('monster')
+  await page.getByLabel('Count').fill('3')
+  await page.getByLabel('Roll once for all').check()
+  await addCombatant(page, 'Goblin', '9d1000')
+
+  async function expectOneRoll() {
+    await expect(rows(page)).toHaveCount(3)
+    await expect(page.getByText(/shared by 3/)).toHaveCount(3)
+    const first = await page.getByLabel('Initiative for Goblin 1').inputValue()
+    expect(first).not.toBe('')
+    await expect(page.getByLabel('Initiative for Goblin 2')).toHaveValue(first)
+    await expect(page.getByLabel('Initiative for Goblin 3')).toHaveValue(first)
+  }
+  await expectOneRoll()
+
+  await page.getByLabel('Save current list as a group').fill('Goblins')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Add group Goblins' }).click()
+  await expectOneRoll()
+})

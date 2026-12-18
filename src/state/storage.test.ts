@@ -119,17 +119,49 @@ describe('loading version 3 data', () => {
   })
 })
 
+describe('loading version 4 data', () => {
+  /** Exactly as version 4 of the app saved it: nobody could share a roll. */
+  function saveV4() {
+    const state = {
+      encounter: {
+        combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', out: true }, combatant('Goblin 1')],
+        activeId: 'id-Goblin 1',
+        round: 2,
+        usedNumbers: [{ base: 'goblin', upTo: 1, beyond: [] }],
+      },
+      groups,
+      players: [{ id: 'p1', name: 'Sam', color: '#000' }],
+    }
+    localStorage.setItem('cadence:v4', JSON.stringify({ version: 4, state }))
+    return state
+  }
+
+  it('keeps everything, and prefers it over older data', () => {
+    saveV1([combatant('Old')])
+    const saved = saveV4()
+    expect(loadState()).toEqual(saved)
+  })
+
+  it('does not touch the old data, and prefers newer data once saved', () => {
+    saveV4()
+    const old = localStorage.getItem('cadence:v4')
+    saveState({ ...loadState(), groups: [] })
+    expect(localStorage.getItem('cadence:v4')).toBe(old)
+    expect(loadState().groups).toEqual([])
+  })
+})
+
 it('gives version 1 data an empty table too', () => {
   saveV1([combatant('Goblin 2')])
   expect(loadState().players).toEqual([])
 })
 
-it('loads back what it saved, including the used numbers, players, links and who is out', () => {
+it('loads back what it saved, including the used numbers, players, links, who is out and who shares a roll', () => {
   const state: AppState = {
     ...initialState,
     encounter: {
       ...initialState.encounter,
-      combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', out: true }],
+      combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', out: true, sharedRoll: 's1' }],
       usedNumbers: [{ base: 'goblin', upTo: 3, beyond: [99] }],
     },
     players: [{ id: 'p1', name: 'Sam', color: '#6b9bff' }],

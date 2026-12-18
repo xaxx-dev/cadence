@@ -6,6 +6,7 @@
  */
 import { cryptoRng, rollFormula, type RollResult, type Rng } from './dice'
 import { recordMonsters } from './numbering'
+import { sharesRoll } from './sharedRoll'
 import type { AppState, Combatant, CombatantTemplate, Encounter, Group, Player, UsedNumbers } from './types'
 
 export const initialState: AppState = {
@@ -22,8 +23,12 @@ export type Action =
   | { type: 'addCombatants'; combatants: Combatant[]; renames?: Record<string, string> }
   /** Apply roll results by combatant id. `startCombat` re-sorts and starts round 1. */
   | { type: 'applyRolls'; rolls: Record<string, RollResult>; startCombat: boolean }
+  /** Also changes everyone who shares a roll with this one. */
   | { type: 'setInitiative'; id: string; initiative: number | null }
-  /** Change what a combatant is. Its initiative, place in the order, turn and player stay the same. */
+  /**
+   * Change what a combatant is. Its initiative, place in the order, turn and player stay the same.
+   * A new formula also goes to everyone who shares its roll.
+   */
   | { type: 'editCombatant'; id: string; changes: CombatantTemplate }
   /** Take a combatant out of the fight, or bring it back. Taking out the active one passes the turn on. */
   | { type: 'setOut'; id: string; out: boolean }
@@ -150,8 +155,10 @@ export function appReducer(state: AppState, action: Action): AppState {
     }
 
     case 'setInitiative': {
+      const target = list.find((c) => c.id === action.id)
+      if (!target) return state
       const combatants = list.map((c) =>
-        c.id === action.id ? { ...c, initiative: action.initiative, rollDetail: undefined } : c,
+        sharesRoll(c, target) ? { ...c, initiative: action.initiative, rollDetail: undefined } : c,
       )
       return withEncounter(state, { ...encounter, combatants })
     }
@@ -160,7 +167,10 @@ export function appReducer(state: AppState, action: Action): AppState {
       const { name, kind, formula } = action.changes
       const old = list.find((c) => c.id === action.id)
       if (!old || (old.name === name && old.kind === kind && old.formula === formula)) return state
-      const combatants = list.map((c) => (c.id === action.id ? { ...c, name, kind, formula } : c))
+      const combatants = list.map((c) => {
+        if (c.id === action.id) return { ...c, name, kind, formula }
+        return sharesRoll(c, old) ? { ...c, formula } : c
+      })
       return withEncounter(state, {
         ...encounter,
         combatants,
@@ -276,12 +286,31 @@ export interface CreateOptions {
   newId?: () => string
 }
 
+/**
+ * Rolls every formula, but only once for members that share a roll.
+ * They should have the same formula; if not (a hand-edited file), the first one's is used.
+ */
+function rollTogether(list: CombatantTemplate[], rng: Rng): (RollResult | null)[] {
+  const shared = new Map<string, RollResult | null>()
+  return list.map(({ formula, sharedRoll }) => {
+    if (sharedRoll === undefined) return rollFormula(formula, rng)
+    const result = shared.has(sharedRoll) ? shared.get(sharedRoll)! : rollFormula(formula, rng)
+    shared.set(sharedRoll, result)
+    return result
+  })
+}
+
+/** Makes combatants for the fight. Each share gets a new value, so it can't mix with one already there. */
 export function createCombatants(templates: CombatantTemplate[], opts: CreateOptions): Combatant[] {
   const { roll, rng = cryptoRng, newId = () => crypto.randomUUID() } = opts
-  return templates.map((t) => {
-    const result = roll ? rollFormula(t.formula, rng) : null
+  const rolls = roll ? rollTogether(templates, rng) : []
+  const shares = new Map<string, string>()
+  return templates.map(({ sharedRoll, ...t }, i) => {
+    const result = rolls[i]
+    if (sharedRoll !== undefined && !shares.has(sharedRoll)) shares.set(sharedRoll, newId())
     return {
       ...t,
+      ...(sharedRoll !== undefined && { sharedRoll: shares.get(sharedRoll) }),
       id: newId(),
       initiative: result?.total ?? null,
       rollDetail: result?.detail,
@@ -289,13 +318,14 @@ export function createCombatants(templates: CombatantTemplate[], opts: CreateOpt
   })
 }
 
-/** Rolls initiative for the given combatants; invalid formulas are skipped. */
+/** Rolls initiative for the given combatants, once per shared roll; invalid formulas are skipped. */
 export function rollFor(combatants: Combatant[], rng: Rng = cryptoRng): Record<string, RollResult> {
   const rolls: Record<string, RollResult> = {}
-  for (const c of combatants) {
-    const result = rollFormula(c.formula, rng)
+  const results = rollTogether(combatants, rng)
+  combatants.forEach((c, i) => {
+    const result = results[i]
     if (result) rolls[c.id] = result
-  }
+  })
   return rolls
 }
 

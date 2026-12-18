@@ -4,12 +4,14 @@ import type { Combatant, CombatantKind, CombatantTemplate } from '../domain/type
 
 interface Props {
   combatant: Combatant
+  /** How many combatants have the same initiative roll, including this one. */
+  sharedBy: number
   onSave: (changes: CombatantTemplate) => void
   onCancel: () => void
 }
 
 /** Edits a copy of the combatant: nothing changes in the fight until Save. */
-export function EditCombatantForm({ combatant, onSave, onCancel }: Props) {
+export function EditCombatantForm({ combatant, sharedBy, onSave, onCancel }: Props) {
   const [name, setName] = useState(combatant.name)
   const [kind, setKind] = useState<CombatantKind>(combatant.kind)
   const [formula, setFormula] = useState(combatant.formula)
@@ -17,6 +19,10 @@ export function EditCombatantForm({ combatant, onSave, onCancel }: Props) {
 
   const nameValid = name.trim() !== ''
   const formulaValid = isValidFormula(formula)
+  const formulaHelp =
+    sharedBy > 1
+      ? `A new formula is used from the next roll, for all ${sharedBy} that share it`
+      : 'A new formula is used from the next roll'
   const canSave = nameValid && formulaValid
 
   function handleSubmit(e: FormEvent) {
@@ -72,7 +78,7 @@ export function EditCombatantForm({ combatant, onSave, onCancel }: Props) {
         </div>
       </div>
       <small id={`${id}-formula-help`} className={formulaValid ? 'help' : 'help help--error'}>
-        {formulaValid ? 'A new formula is used from the next roll' : 'Not a valid dice formula'}
+        {formulaValid ? formulaHelp : 'Not a valid dice formula'}
       </small>
 
       <div className="button-row">
