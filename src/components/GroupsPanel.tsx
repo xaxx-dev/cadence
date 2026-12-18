@@ -2,6 +2,7 @@ import { useId, useState, type ChangeEvent, type Dispatch, type FormEvent } from
 import { createCombatants, type Action } from '../domain/encounter'
 import { planGroupAdd } from '../domain/groupAdd'
 import { mergeGroups, parseGroupsFile, serializeGroups } from '../domain/groupFile'
+import { toTemplates } from '../domain/sharedRoll'
 import type { Encounter, Group } from '../domain/types'
 
 const MAX_IMPORT_BYTES = 1_000_000
@@ -43,7 +44,7 @@ export function GroupsPanel({ groups, encounter, dispatch }: Props) {
     const group: Group = {
       id: crypto.randomUUID(),
       name: name.trim(),
-      members: combatants.map(({ name, kind, formula }) => ({ name, kind, formula })),
+      members: toTemplates(combatants),
     }
     dispatch({ type: 'saveGroup', group })
     setName('')

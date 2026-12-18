@@ -40,6 +40,38 @@ describe('serializeGroups / parseGroupsFile', () => {
     })
   })
 
+  describe('shared rolls', () => {
+    const member = (name: string, sharedRoll?: unknown) => ({
+      name,
+      kind: 'monster' as const,
+      formula: '1d20',
+      ...(sharedRoll === undefined ? {} : { sharedRoll }),
+    })
+    const fileWith = (...members: object[]) =>
+      JSON.stringify({ format: 'cadence-groups', version: 1, groups: [{ name: 'G', members }] })
+
+    it('keeps who shares a roll', () => {
+      const members = [member('Klarg'), member('Goblin 1', '1'), member('Goblin 2', '1')]
+      const text = serializeGroups([{ id: 'g', name: 'G', members } as Group])
+      expect(parseGroupsFile(text)).toEqual({ ok: true, groups: [{ name: 'G', members }] })
+    })
+
+    it('tidies up hand-written values: own labels, a share of one, and nonsense', () => {
+      const text = fileWith(member('A', 'x'), member('B', 'lonely'), member('C', 'x'), member('D', 7))
+      expect(parseGroupsFile(text)).toEqual({
+        ok: true,
+        groups: [{ name: 'G', members: [member('A', '1'), member('B'), member('C', '1'), member('D')] }],
+      })
+    })
+
+    it('does not treat a group that shares differently as a duplicate', () => {
+      const existing = { id: 'g', name: 'G', members: [member('A'), member('B')] } as Group
+      const sharing = { name: 'G', members: [member('A', '1'), member('B', '1')] } as Omit<Group, 'id'>
+      expect(mergeGroups([existing], [sharing], newId).added).toHaveLength(1)
+      expect(mergeGroups([{ ...sharing, id: 'g' }], [sharing], newId).skipped).toBe(1)
+    })
+  })
+
   it('ignores unknown extra fields', () => {
     const text = JSON.stringify({
       format: 'cadence-groups',

@@ -7,6 +7,11 @@ export interface CombatantTemplate {
   kind: CombatantKind
   /** Dice formula used to roll initiative, e.g. "1d20+3". */
   formula: string
+  /**
+   * Combatants with the same value share one initiative roll. Missing = rolls alone. The value only means
+   * something within one list: adding combatants to a fight gives each share a new one.
+   */
+  sharedRoll?: string
 }
 
 /** A combatant that is actually in the current encounter. */

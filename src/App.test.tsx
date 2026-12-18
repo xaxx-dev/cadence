@@ -548,3 +548,57 @@ describe('out of the fight', () => {
     expect(screen.queryByText('Your turn')).not.toBeInTheDocument()
   })
 })
+
+describe('sharing one roll', () => {
+  const initiativeOf = (name: string) =>
+    screen.getByLabelText<HTMLInputElement>(`Initiative for ${name}`).valueAsNumber
+
+  /** Klarg (10) alone, then three goblins through the form with "Roll once for all". */
+  async function addKlargAndGoblins(user: ReturnType<typeof userEvent.setup>) {
+    render(<App />)
+    await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
+    await addCombatant(user, 'Klarg', '10')
+    expect(screen.queryByLabelText('Roll once for all')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Count'), '{Control>}a{/Control}3')
+    await user.click(screen.getByLabelText('Roll once for all'))
+    // So many sides that three separate rolls can't all match by chance.
+    await addCombatant(user, 'Goblin', '9d1000')
+  }
+
+  function expectGoblinsEqual(...names: string[]) {
+    expect(new Set(names.map(initiativeOf)).size).toBe(1)
+  }
+
+  it('gives minions one roll, also after a re-roll, Roll all and typing', async () => {
+    const user = userEvent.setup()
+    await addKlargAndGoblins(user)
+    expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Klarg'])
+    expectGoblinsEqual('Goblin 1', 'Goblin 2', 'Goblin 3')
+    expect(screen.getAllByText(/shared by 3/)).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: 'Re-roll Goblin 2 (shared by 3)' }))
+    expectGoblinsEqual('Goblin 1', 'Goblin 2', 'Goblin 3')
+    await user.click(screen.getByRole('button', { name: /roll all/i }))
+    expectGoblinsEqual('Goblin 1', 'Goblin 2', 'Goblin 3')
+
+    await user.clear(screen.getByLabelText('Initiative for Goblin 3'))
+    await user.type(screen.getByLabelText('Initiative for Goblin 3'), '17')
+    expect(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Klarg'].map(initiativeOf)).toEqual([17, 17, 17, 10])
+
+    await user.click(screen.getByRole('button', { name: 'Remove Goblin 1' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Goblin 2' }))
+    expect(screen.queryByText(/shared by/)).not.toBeInTheDocument()
+  })
+
+  it('a saved group remembers who shares', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await addKlargAndGoblins(user)
+    await user.type(screen.getByLabelText('Save current list as a group'), 'Cave')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await user.click(screen.getByRole('button', { name: 'Add group Cave' }))
+    expectGoblinsEqual('Goblin 1', 'Goblin 2', 'Goblin 3')
+    expect(screen.getAllByText(/shared by 3/)).toHaveLength(3)
+  })
+})

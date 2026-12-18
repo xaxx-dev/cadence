@@ -11,6 +11,7 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import type { Dispatch } from 'react'
 import { activeCombatant, rollFor, type Action } from '../domain/encounter'
 import { onDeckId, playerFor } from '../domain/players'
+import { sharingWith } from '../domain/sharedRoll'
 import type { Encounter, Player } from '../domain/types'
 import { CombatantRow } from './CombatantRow'
 import { dragAnnouncements } from './dragAnnouncements'
@@ -57,11 +58,18 @@ export function InitiativeList({ encounter, players, dispatch }: Props) {
               key={c.id}
               combatant={c}
               active={c.id === activeId}
+              sharedBy={sharingWith(c, combatants).length}
               onDeck={c.id === deckId}
               players={players}
               player={playerFor(c, players)}
               onSetPlayer={(playerId) => dispatch({ type: 'setPlayer', combatantId: c.id, playerId })}
-              onReroll={() => dispatch({ type: 'applyRolls', rolls: rollFor([c]), startCombat: false })}
+              onReroll={() =>
+                dispatch({
+                  type: 'applyRolls',
+                  rolls: rollFor(sharingWith(c, combatants)),
+                  startCombat: false,
+                })
+              }
               onEdit={(changes) => dispatch({ type: 'editCombatant', id: c.id, changes })}
               onSetOut={(out) => dispatch({ type: 'setOut', id: c.id, out })}
               onRemove={() => dispatch({ type: 'remove', id: c.id })}

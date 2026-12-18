@@ -6,6 +6,7 @@ A simple, system-agnostic initiative tracker for tabletop RPGs.
 - Initiative is rolled automatically from any dice formula: `1d20+3`, `2d6`, `d20-1`, ...
 - Edit a combatant's name, type or dice formula at any time without losing its place or turn
 - Take a combatant out of the fight (dead, or waiting to join): turns skip it until you bring it back
+- Let a group of minions share one initiative roll (**Roll once for all**), each still with its own row
 - Drag and drop to reorder (mouse, touch, or keyboard)
 - **Next** goes top to bottom and starts a new round after the last combatant
 - **Undo** steps back through the last 20 changes to the fight (saved groups are not affected)

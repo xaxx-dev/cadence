@@ -15,6 +15,8 @@ const KIND_LABEL: Record<CombatantKind, string> = {
 interface Props {
   combatant: Combatant
   active: boolean
+  /** How many combatants have the same initiative roll, including this one. 1 = rolls alone. */
+  sharedBy: number
   /** Next up among the players: gets a softer highlight so they can get ready. */
   onDeck: boolean
   /** Everyone at the table, for the Played by picker. */
@@ -33,6 +35,7 @@ export function CombatantRow(props: Props) {
   const {
     combatant,
     active,
+    sharedBy,
     onDeck,
     players,
     player,
@@ -54,6 +57,8 @@ export function CombatantRow(props: Props) {
     // The focused field is about to disappear: without this, keyboard users land back at the top of the page.
     editButton.current?.focus()
   }
+
+  const shared = sharedBy > 1 && `shared by ${sharedBy}`
 
   const classes = [
     'row',
@@ -107,7 +112,7 @@ export function CombatantRow(props: Props) {
           {out && <span className="badge">Out</span>}
           {onDeck && <span className="row__deck">On deck</span>}
         </div>
-        <div className="row__detail">{rollDetail ?? formula}</div>
+        <div className="row__detail">{[rollDetail ?? formula, shared].filter(Boolean).join(' · ')}</div>
       </div>
 
       {showPicker && (
@@ -135,7 +140,7 @@ export function CombatantRow(props: Props) {
           type="button"
           className="icon-btn"
           onClick={onReroll}
-          aria-label={`Re-roll ${name}`}
+          aria-label={shared ? `Re-roll ${name} (${shared})` : `Re-roll ${name}`}
           title={`Roll ${formula}`}
         >
           🎲
@@ -174,6 +179,7 @@ export function CombatantRow(props: Props) {
       {editing && (
         <EditCombatantForm
           combatant={combatant}
+          sharedBy={sharedBy}
           onSave={(changes) => {
             onEdit(changes)
             closeEdit()
