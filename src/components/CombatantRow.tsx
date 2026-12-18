@@ -1,7 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { useRef, useState } from 'react'
 import { initials } from '../domain/players'
-import type { Combatant, CombatantKind, Player } from '../domain/types'
+import type { Combatant, CombatantKind, CombatantTemplate, Player } from '../domain/types'
+import { EditCombatantForm } from './EditCombatantForm'
 import { playerStyle } from './playerStyle'
 
 const KIND_LABEL: Record<CombatantKind, string> = {
@@ -21,16 +23,35 @@ interface Props {
   player: Player | undefined
   onSetPlayer: (playerId: string | null) => void
   onReroll: () => void
+  onEdit: (changes: CombatantTemplate) => void
   onRemove: () => void
   onSetInitiative: (value: number | null) => void
 }
 
 export function CombatantRow(props: Props) {
-  const { combatant, active, onDeck, players, player, onSetPlayer, onReroll, onRemove, onSetInitiative } =
-    props
+  const {
+    combatant,
+    active,
+    onDeck,
+    players,
+    player,
+    onSetPlayer,
+    onReroll,
+    onEdit,
+    onRemove,
+    onSetInitiative,
+  } = props
   const { name, kind, formula, initiative, rollDetail } = combatant
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: combatant.id })
+  const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+
+  function closeEdit() {
+    setEditing(false)
+    // The focused field is about to disappear: without this, keyboard users land back at the top of the page.
+    editButton.current?.focus()
+  }
 
   const classes = [
     'row',
@@ -116,6 +137,17 @@ export function CombatantRow(props: Props) {
           🎲
         </button>
         <button
+          ref={editButton}
+          type="button"
+          className="icon-btn"
+          onClick={() => setEditing(!editing)}
+          aria-label={`Edit ${name}`}
+          aria-expanded={editing}
+          title="Edit"
+        >
+          ✎
+        </button>
+        <button
           type="button"
           className="icon-btn icon-btn--danger"
           onClick={onRemove}
@@ -125,6 +157,17 @@ export function CombatantRow(props: Props) {
           ✕
         </button>
       </div>
+
+      {editing && (
+        <EditCombatantForm
+          combatant={combatant}
+          onSave={(changes) => {
+            onEdit(changes)
+            closeEdit()
+          }}
+          onCancel={closeEdit}
+        />
+      )}
     </li>
   )
 }

@@ -6,7 +6,7 @@
  */
 import { cryptoRng, rollFormula, type RollResult, type Rng } from './dice'
 import { recordMonsters } from './numbering'
-import type { AppState, Combatant, CombatantTemplate, Encounter, Group, Player } from './types'
+import type { AppState, Combatant, CombatantTemplate, Encounter, Group, Player, UsedNumbers } from './types'
 
 export const initialState: AppState = {
   encounter: { combatants: [], activeId: null, round: 1, usedNumbers: [] },
@@ -23,6 +23,8 @@ export type Action =
   /** Apply roll results by combatant id. `startCombat` re-sorts and starts round 1. */
   | { type: 'applyRolls'; rolls: Record<string, RollResult>; startCombat: boolean }
   | { type: 'setInitiative'; id: string; initiative: number | null }
+  /** Change what a combatant is. Its initiative, place in the order, turn and player stay the same. */
+  | { type: 'editCombatant'; id: string; changes: CombatantTemplate }
   | { type: 'sort' }
   /** Drag-and-drop: move combatant `id` to where `overId` currently is. */
   | { type: 'move'; id: string; overId: string }
@@ -79,6 +81,14 @@ function unlink(c: Combatant): Combatant {
   return rest
 }
 
+/**
+ * Adds the numbers of the monsters in the list to the ones already used this fight.
+ * The fight is over when the last monster is gone: the next one numbers from 1 again.
+ */
+function usedNumbersFor(combatants: Combatant[], used: UsedNumbers[]): UsedNumbers[] {
+  return combatants.some((c) => c.kind === 'monster') ? recordMonsters(used, combatants) : []
+}
+
 function withEncounter(state: AppState, encounter: Encounter): AppState {
   return { ...state, encounter }
 }
@@ -118,6 +128,18 @@ export function appReducer(state: AppState, action: Action): AppState {
       return withEncounter(state, { ...encounter, combatants })
     }
 
+    case 'editCombatant': {
+      const { name, kind, formula } = action.changes
+      const old = list.find((c) => c.id === action.id)
+      if (!old || (old.name === name && old.kind === kind && old.formula === formula)) return state
+      const combatants = list.map((c) => (c.id === action.id ? { ...c, name, kind, formula } : c))
+      return withEncounter(state, {
+        ...encounter,
+        combatants,
+        usedNumbers: usedNumbersFor(combatants, encounter.usedNumbers),
+      })
+    }
+
     case 'sort':
       return withEncounter(state, { ...encounter, combatants: sortByInitiative(list) })
 
@@ -137,8 +159,7 @@ export function appReducer(state: AppState, action: Action): AppState {
         // Hand the turn to whoever was next in line.
         activeId = combatants.length === 0 ? null : combatants[idx % combatants.length].id
       }
-      // The fight is over when the last monster is gone: the next one numbers from 1 again.
-      const usedNumbers = combatants.some((c) => c.kind === 'monster') ? encounter.usedNumbers : []
+      const usedNumbers = usedNumbersFor(combatants, encounter.usedNumbers)
       return withEncounter(state, { ...encounter, combatants, activeId, usedNumbers })
     }
 

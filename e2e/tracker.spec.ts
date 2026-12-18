@@ -107,3 +107,22 @@ test('undo a mis-tap, also with the keyboard', async ({ page }) => {
   const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
   expect(overflow).toBeLessThanOrEqual(0)
 })
+
+test('edit a combatant with the keyboard, without sideways scrolling', async ({ page }) => {
+  await page.goto('/')
+  await addCombatant(page, 'Gobiln', '7')
+  await addCombatant(page, 'Rogue', '18')
+
+  await page.getByRole('button', { name: 'Edit Gobiln' }).focus()
+  await page.keyboard.press('Enter')
+  const form = page.getByRole('form', { name: 'Edit Gobiln' })
+  await expect(form.getByLabel('Name')).toBeFocused()
+  const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
+  expect(overflow).toBeLessThanOrEqual(0)
+
+  await form.getByLabel('Name').fill('Goblin')
+  await page.keyboard.press('Enter')
+  await expect(form).toHaveCount(0)
+  await expect(rows(page).last()).toContainText('Goblin')
+  await expect(page.getByLabel('Initiative for Goblin')).toHaveValue('7')
+})
