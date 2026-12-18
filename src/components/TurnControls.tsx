@@ -1,17 +1,20 @@
 import type { Dispatch } from 'react'
 import { rollFor } from '../domain/encounter'
 import type { HistoryAction } from '../domain/history'
-import type { Encounter } from '../domain/types'
+import { playerFor } from '../domain/players'
+import type { Encounter, Player } from '../domain/types'
 
 interface Props {
   encounter: Encounter
+  players: Player[]
   canUndo: boolean
   dispatch: Dispatch<HistoryAction>
 }
 
-export function TurnControls({ encounter, canUndo, dispatch }: Props) {
+export function TurnControls({ encounter, players, canUndo, dispatch }: Props) {
   const { combatants, activeId, round } = encounter
   const active = combatants.find((c) => c.id === activeId)
+  const player = active && playerFor(active, players)
   const empty = combatants.length === 0
 
   return (
@@ -21,6 +24,7 @@ export function TurnControls({ encounter, canUndo, dispatch }: Props) {
           <>
             <span className="status__round">Round {round}</span>
             <span className="status__turn">{active.name}&rsquo;s turn</span>
+            {player && <span className="status__player">played by {player.name}</span>}
           </>
         ) : (
           <span className="status__turn status__turn--idle">Combat not started</span>

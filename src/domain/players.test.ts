@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import { appReducer, initialState } from './encounter'
+import { initials, nextPlayerColor, onDeckId, PLAYER_COLORS, playerFor } from './players'
+import type { AppState, Combatant, Player } from './types'
+
+const player = (id: string, name = id): Player => ({ id, name, color: '#000' })
+
+const combatant = (id: string, playerId?: string, kind: Combatant['kind'] = 'pc'): Combatant => ({
+  id,
+  name: id,
+  kind,
+  formula: '1d20',
+  initiative: 10,
+  playerId,
+})
+
+/** A table of players and a fight, reached through reducer actions. */
+function setUp(players: Player[], combatants: Combatant[]): AppState {
+  let state = players.reduce((s, p) => appReducer(s, { type: 'addPlayer', player: p }), initialState)
+  state = appReducer(state, { type: 'addCombatants', combatants })
+  return state
+}
+
+describe('players at the table', () => {
+  it('seats new players in order, left to right', () => {
+    const state = setUp([player('a'), player('b')], [])
+    expect(state.players.map((p) => p.id)).toEqual(['a', 'b'])
+  })
+
+  it('moves a player one seat left or right, and not past either end', () => {
+    let state = setUp([player('a'), player('b'), player('c')], [])
+    state = appReducer(state, { type: 'movePlayer', id: 'c', by: -1 })
+    expect(state.players.map((p) => p.id)).toEqual(['a', 'c', 'b'])
+    state = appReducer(state, { type: 'movePlayer', id: 'a', by: -1 })
+    expect(state.players.map((p) => p.id)).toEqual(['a', 'c', 'b'])
+    state = appReducer(state, { type: 'movePlayer', id: 'b', by: 1 })
+    expect(state.players.map((p) => p.id)).toEqual(['a', 'c', 'b'])
+  })
+
+  it('links a combatant to a player, changes it, and unlinks it', () => {
+    let state = setUp([player('a'), player('b')], [combatant('Lyra')])
+    state = appReducer(state, { type: 'setPlayer', combatantId: 'Lyra', playerId: 'a' })
+    expect(state.encounter.combatants[0].playerId).toBe('a')
+    state = appReducer(state, { type: 'setPlayer', combatantId: 'Lyra', playerId: 'b' })
+    expect(state.encounter.combatants[0].playerId).toBe('b')
+    state = appReducer(state, { type: 'setPlayer', combatantId: 'Lyra', playerId: null })
+    expect(state.encounter.combatants[0].playerId).toBeUndefined()
+  })
+
+  it('removing a player unlinks their characters but keeps the characters', () => {
+    let state = setUp([player('a'), player('b')], [combatant('Lyra', 'a'), combatant('Kess', 'b')])
+    state = appReducer(state, { type: 'removePlayer', id: 'a' })
+    expect(state.players.map((p) => p.id)).toEqual(['b'])
+    expect(state.encounter.combatants.map((c) => [c.name, c.playerId])).toEqual([
+      ['Lyra', undefined],
+      ['Kess', 'b'],
+    ])
+  })
+
+  it('keeps the players when the fight is cleared', () => {
+    let state = setUp([player('a')], [combatant('Lyra', 'a')])
+    state = appReducer(state, { type: 'clear' })
+    expect(state.players).toHaveLength(1)
+    expect(state.encounter.combatants).toHaveLength(0)
+  })
+})
+
+describe('playerFor', () => {
+  it('ignores a link to a player who has left', () => {
+    const players = [player('a')]
+    expect(playerFor(combatant('x', 'a'), players)?.id).toBe('a')
+    expect(playerFor(combatant('x', 'gone'), players)).toBeUndefined()
+    expect(playerFor(combatant('x'), players)).toBeUndefined()
+  })
+})
+
+describe('onDeckId', () => {
+  const players = [player('a'), player('b')]
+
+  it('is the next combatant that has a player, skipping monsters and unlinked PCs', () => {
+    const state = setUp(players, [
+      combatant('Lyra', 'a'),
+      combatant('Goblin', undefined, 'monster'),
+      combatant('Vex'),
+      combatant('Kess', 'b'),
+    ])
+    const started = appReducer(state, { type: 'next' })
+    expect(started.encounter.activeId).toBe('Lyra')
+    expect(onDeckId(started.encounter, players)).toBe('Kess')
+  })
+
+  it('wraps around to the top of the order', () => {
+    let state = setUp(players, [combatant('Lyra', 'a'), combatant('Goblin', undefined, 'monster')])
+    state = appReducer(appReducer(state, { type: 'next' }), { type: 'next' })
+    expect(state.encounter.activeId).toBe('Goblin')
+    expect(onDeckId(state.encounter, players)).toBe('Lyra')
+  })
+
+  it('is nobody before combat starts, or when only the active combatant has a player', () => {
+    const state = setUp(players, [combatant('Lyra', 'a'), combatant('Goblin', undefined, 'monster')])
+    expect(onDeckId(state.encounter, players)).toBeNull()
+    expect(onDeckId(appReducer(state, { type: 'next' }).encounter, players)).toBeNull()
+  })
+
+  it('skips links to players who have left', () => {
+    let state = setUp(players, [combatant('Lyra', 'a'), combatant('Old', 'gone'), combatant('Kess', 'b')])
+    state = appReducer(state, { type: 'next' })
+    expect(onDeckId(state.encounter, players)).toBe('Kess')
+  })
+})
+
+describe('nextPlayerColor', () => {
+  it('picks the first colour nobody has', () => {
+    expect(nextPlayerColor([])).toBe(PLAYER_COLORS[0])
+    const taken = [{ ...player('a'), color: PLAYER_COLORS[0] }]
+    expect(nextPlayerColor(taken)).toBe(PLAYER_COLORS[1])
+  })
+
+  it('reuses colours in order once all are taken', () => {
+    const everyone = PLAYER_COLORS.map((color, i) => ({ ...player(`p${i}`), color }))
+    expect(nextPlayerColor(everyone)).toBe(PLAYER_COLORS[0])
+  })
+})
+
+describe('initials', () => {
+  it.each([
+    ['Sam', 'SA'],
+    ['Mary Jane', 'MJ'],
+    ['  jo  ', 'JO'],
+    ['Ø', 'Ø'],
+  ])('%s -> %s', (name, expected) => {
+    expect(initials(name)).toBe(expected)
+  })
+})

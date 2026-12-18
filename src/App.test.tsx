@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -264,5 +264,119 @@ describe('Group export/import', () => {
     expect(click).toHaveBeenCalledOnce()
     const exported = JSON.parse(await (createObjectURL.mock.calls[0][0] as Blob).text())
     expect(exported.groups).toEqual([goblins])
+  })
+})
+
+describe('players at the table', () => {
+  async function seat(user: ReturnType<typeof userEvent.setup>, ...names: string[]) {
+    for (const name of names) {
+      await user.type(screen.getByPlaceholderText('First name'), name)
+      await user.click(screen.getByRole('button', { name: 'Seat' }))
+    }
+  }
+
+  const seatNames = () =>
+    within(screen.getByRole('list', { name: 'Seats, left to right' }))
+      .queryAllByText(/^(Alex|Sam|Jo)$/)
+      .map((el) => el.textContent)
+
+  const seatOf = (name: string) => screen.getByText(name, { selector: '.seat__name' }).closest('li')!
+
+  it('links characters to players and highlights whose turn it is and who is on deck', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await seat(user, 'Alex', 'Sam')
+    await addCombatant(user, 'Thorin', '15')
+    await addCombatant(user, 'Lyra', '12')
+    await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
+    await addCombatant(user, 'Goblin', '10')
+
+    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Sam')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    expect(within(seatOf('Sam')).getByText('plays Thorin')).toBeInTheDocument()
+    // Monsters don't get a picker.
+    expect(screen.queryByLabelText('Played by, for Goblin')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /start/i }))
+    expect(screen.getByText('played by Sam')).toBeInTheDocument()
+    expect(within(seatOf('Sam')).getByText('Your turn')).toBeInTheDocument()
+    expect(within(seatOf('Alex')).getByText('On deck')).toBeInTheDocument()
+
+    // Lyra's turn: the goblin has no player, so Sam (top of the order) is next to get ready.
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    expect(within(seatOf('Alex')).getByText('Your turn')).toBeInTheDocument()
+    expect(within(seatOf('Sam')).getByText('On deck')).toBeInTheDocument()
+
+    // A character dies and the player takes over another one.
+    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Unassigned')
+    expect(within(seatOf('Sam')).getByText('No character yet')).toBeInTheDocument()
+  })
+
+  it('rearranges seats to match where people sat', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await seat(user, 'Alex', 'Sam', 'Jo')
+    expect(seatNames()).toEqual(['Alex', 'Sam', 'Jo'])
+
+    await user.click(screen.getByRole('button', { name: 'Arrange seats' }))
+    expect(screen.getByRole('button', { name: 'Move Alex one seat left' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Move Jo one seat left' }))
+    expect(seatNames()).toEqual(['Alex', 'Jo', 'Sam'])
+    await user.click(screen.getByRole('button', { name: 'Move Alex one seat right' }))
+    expect(seatNames()).toEqual(['Jo', 'Alex', 'Sam'])
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('button', { name: /one seat/ })).not.toBeInTheDocument()
+  })
+
+  it('links a new PC from the Add form, offering players without a character first', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await seat(user, 'Alex', 'Sam')
+    await addCombatant(user, 'Lyra', '12')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+
+    const picker = screen.getByLabelText('Played by')
+    const options = within(picker)
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(options).toEqual(['Unassigned', 'Sam (no character yet)', 'Alex'])
+
+    await user.selectOptions(picker, 'Sam (no character yet)')
+    await addCombatant(user, 'Thorin', '15')
+    expect(within(seatOf('Sam')).getByText('plays Thorin')).toBeInTheDocument()
+    expect(screen.getByLabelText('Played by')).toHaveValue('')
+  })
+
+  it('keeps players through Clear and a reload, but groups never remember who played', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { unmount } = render(<App />)
+    await seat(user, 'Alex')
+    await addCombatant(user, 'Lyra', '12')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+
+    unmount()
+    render(<App />)
+    expect(within(seatOf('Alex')).getByText('No character yet')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    expect(screen.getByLabelText('Played by, for Lyra')).toHaveValue('')
+  })
+
+  it('removes a player from the table and leaves their character unassigned', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+    await seat(user, 'Alex', 'Sam')
+    await addCombatant(user, 'Lyra', '12')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+
+    await user.click(screen.getByRole('button', { name: 'Arrange seats' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Alex from the table' }))
+    expect(seatNames()).toEqual(['Sam'])
+    expect(screen.getByLabelText('Played by, for Lyra')).toHaveValue('')
   })
 })

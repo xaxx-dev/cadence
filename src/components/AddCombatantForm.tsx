@@ -2,22 +2,31 @@ import { useId, useState, type Dispatch, type FormEvent } from 'react'
 import { isValidFormula } from '../domain/dice'
 import { createCombatants, type Action } from '../domain/encounter'
 import { planFormAdd } from '../domain/formAdd'
-import type { CombatantKind, Encounter } from '../domain/types'
+import type { CombatantKind, Encounter, Player } from '../domain/types'
 
 interface Props {
   encounter: Encounter
+  players: Player[]
   dispatch: Dispatch<Action>
 }
 
 const MAX_COUNT = 50
 
-export function AddCombatantForm({ encounter, dispatch }: Props) {
+export function AddCombatantForm({ encounter, players, dispatch }: Props) {
   const [name, setName] = useState('')
   const [formula, setFormula] = useState('1d20')
   const [kind, setKind] = useState<CombatantKind>('pc')
   const [count, setCount] = useState(1)
   const [autoRoll, setAutoRoll] = useState(true)
+  const [playerId, setPlayerId] = useState('')
   const id = useId()
+
+  // Players with no character yet come first: they are the ones most likely being added for.
+  const linked = new Set(encounter.combatants.map((c) => c.playerId))
+  const pickable = [...players.filter((p) => !linked.has(p.id)), ...players.filter((p) => linked.has(p.id))]
+  const showPicker = kind === 'pc' && players.length > 0
+  // A player who has left since being picked counts as no pick.
+  const chosen = showPicker && players.some((p) => p.id === playerId) ? playerId : undefined
 
   const formulaValid = isValidFormula(formula)
   const canSubmit = name.trim() !== '' && formulaValid && count >= 1 && count <= MAX_COUNT
@@ -27,9 +36,13 @@ export function AddCombatantForm({ encounter, dispatch }: Props) {
     if (!canSubmit) return
     const template = { name: name.trim(), kind, formula: formula.trim() }
     const { toAdd, renames } = planFormAdd(template, count, encounter.combatants, encounter.usedNumbers)
-    dispatch({ type: 'addCombatants', combatants: createCombatants(toAdd, { roll: autoRoll }), renames })
+    const combatants = createCombatants(toAdd, { roll: autoRoll }).map((c) =>
+      chosen ? { ...c, playerId: chosen } : c,
+    )
+    dispatch({ type: 'addCombatants', combatants, renames })
     setName('')
     setCount(1)
+    setPlayerId('')
   }
 
   return (
@@ -76,6 +89,20 @@ export function AddCombatantForm({ encounter, dispatch }: Props) {
         <option value="npc">NPC</option>
         <option value="monster">Monster</option>
       </select>
+
+      {showPicker && (
+        <>
+          <label htmlFor={`${id}-player`}>Played by</label>
+          <select id={`${id}-player`} value={chosen ?? ''} onChange={(e) => setPlayerId(e.target.value)}>
+            <option value="">Unassigned</option>
+            {pickable.map((p) => (
+              <option key={p.id} value={p.id}>
+                {linked.has(p.id) ? p.name : `${p.name} (no character yet)`}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
 
       <label className="checkbox">
         <input type="checkbox" checked={autoRoll} onChange={(e) => setAutoRoll(e.target.checked)} />

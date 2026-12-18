@@ -10,17 +10,20 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { Dispatch } from 'react'
 import { rollFor, type Action } from '../domain/encounter'
-import type { Encounter } from '../domain/types'
+import { onDeckId, playerFor } from '../domain/players'
+import type { Encounter, Player } from '../domain/types'
 import { CombatantRow } from './CombatantRow'
 import { dragAnnouncements } from './dragAnnouncements'
 
 interface Props {
   encounter: Encounter
+  players: Player[]
   dispatch: Dispatch<Action>
 }
 
-export function InitiativeList({ encounter, dispatch }: Props) {
+export function InitiativeList({ encounter, players, dispatch }: Props) {
   const { combatants, activeId } = encounter
+  const deckId = onDeckId(encounter, players)
 
   const sensors = useSensors(
     // A few pixels of movement before a drag starts, so taps/clicks still work (incl. touch).
@@ -53,6 +56,10 @@ export function InitiativeList({ encounter, dispatch }: Props) {
               key={c.id}
               combatant={c}
               active={c.id === activeId}
+              onDeck={c.id === deckId}
+              players={players}
+              player={playerFor(c, players)}
+              onSetPlayer={(playerId) => dispatch({ type: 'setPlayer', combatantId: c.id, playerId })}
               onReroll={() => dispatch({ type: 'applyRolls', rolls: rollFor([c]), startCombat: false })}
               onRemove={() => dispatch({ type: 'remove', id: c.id })}
               onSetInitiative={(initiative) => dispatch({ type: 'setInitiative', id: c.id, initiative })}
