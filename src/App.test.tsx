@@ -900,6 +900,73 @@ describe('campaigns', () => {
     expect(screen.getByRole('heading', { name: 'Spotlight' })).toBeInTheDocument()
   })
 
+  it('prepares encounters, and keeps the place in each, also after a reload', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<App />)
+    await createCampaign(user, 'Phandelver')
+    await addCharacter(user, 'Lyra', '12')
+    await user.click(button('Done'))
+    await user.click(button('+ Add all & roll'))
+    await user.click(button('Start ▶'))
+    await user.click(button('Next ▶'))
+
+    await user.click(button('New encounter'))
+    await user.keyboard('Crypt 2{Enter}')
+    expect(button('New encounter')).toHaveFocus()
+    expect(screen.getByLabelText('Encounter')).toHaveDisplayValue('Crypt 2')
+    expect(screen.queryAllByTestId('combatant-row')).toHaveLength(0)
+    await addCombatant(user, 'Ghoul', '9')
+
+    unmount()
+    render(<App />)
+    expect(screen.getByLabelText('Encounter')).toHaveDisplayValue('Crypt 2')
+    expect(rowNames()).toEqual(['Ghoul'])
+    // The same character joins here too, with a new roll.
+    await user.click(button('+ Add all & roll'))
+    expect(rowNames()).toEqual(['Lyra', 'Ghoul'])
+    await user.click(button('+ Add all & roll'))
+    expect(screen.getByText('Lyra is already in the fight.')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Encounter'), 'Encounter 1')
+    expect(screen.queryByText('Lyra is already in the fight.')).not.toBeInTheDocument()
+    expect(rowNames()).toEqual(['Lyra'])
+    expect(screen.getByText('Round 2')).toBeInTheDocument()
+    expect(button('↶ Undo')).toBeDisabled()
+  })
+
+  it('renames and deletes encounters, but not the last one', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<App />)
+    await createCampaign(user, 'Phandelver')
+    expect(button('Delete encounter')).toBeDisabled()
+    await user.click(button('Rename encounter'))
+    await user.clear(screen.getByLabelText('New encounter name'))
+    await user.keyboard('Crypt 1{Enter}')
+    expect(screen.getByLabelText('Encounter')).toHaveDisplayValue('Crypt 1')
+    expect(button('Rename encounter')).toHaveFocus()
+
+    await user.click(button('New encounter'))
+    await user.keyboard('Crypt 2{Enter}')
+    await addCombatant(user, 'Ghoul', '9')
+    await user.click(button('Delete encounter'))
+    expect(confirm).toHaveBeenLastCalledWith(
+      'Delete encounter "Crypt 2" and everyone in it? This can\'t be undone.',
+    )
+    expect(rowNames()).toEqual(['Ghoul'])
+
+    confirm.mockReturnValue(true)
+    await user.click(button('Delete encounter'))
+    expect(screen.getByLabelText('Encounter')).toHaveDisplayValue('Crypt 1')
+    expect(screen.getByLabelText('Encounter')).toHaveFocus()
+    expect(button('Delete encounter')).toBeDisabled()
+  })
+
+  it('has no encounter picker in a quick fight', () => {
+    render(<App />)
+    expect(screen.queryByLabelText('Encounter')).not.toBeInTheDocument()
+  })
+
   it('shares saved groups between campaigns', async () => {
     const user = userEvent.setup()
     render(<App />)

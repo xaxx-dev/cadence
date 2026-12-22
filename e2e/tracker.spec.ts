@@ -295,3 +295,48 @@ test('campaign with only the keyboard, taking over the quick fight', async ({ pa
   await expect(rows(page)).toHaveCount(2)
   await expect(page.getByText('Rogue’s turn')).toBeVisible()
 })
+
+test('prepare two encounters and switch between them, by touch or mouse', async ({ page, hasTouch }) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  const press = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true })
+    await (hasTouch ? button.tap() : button.click())
+  }
+  const picker = page.getByLabel('Encounter', { exact: true })
+  await page.goto('/')
+  await addCombatant(page, 'Rogue', '18')
+  await press('New campaign')
+  await page.getByLabel('Campaign name').fill('Phandelver')
+  await press('Create campaign')
+  await expect(picker).toHaveValue(/.+/)
+  await page.getByRole('button', { name: /start/i }).click()
+
+  await press('New encounter')
+  await page.getByLabel('Encounter name', { exact: true }).fill('The crypt below the old ruined manor house')
+  await press('Create')
+  await expect(rows(page)).toHaveCount(0)
+  await addCombatant(page, 'Ghoul', '9')
+
+  // With a long name and a form open it must still fit, also on a small phone.
+  await press('Rename encounter')
+  const size = page.viewportSize()!
+  for (const width of [size.width, 360]) {
+    await page.setViewportSize({ width, height: size.height })
+    const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
+    expect(overflow).toBeLessThanOrEqual(0)
+  }
+  await page.setViewportSize(size)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Rename encounter' })).toBeFocused()
+
+  await picker.selectOption('Encounter 1')
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+
+  await picker.selectOption({ index: 1 })
+  await expect(rows(page).first()).toContainText('Ghoul')
+  await press('Delete encounter')
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+  await expect(picker).toBeFocused()
+})

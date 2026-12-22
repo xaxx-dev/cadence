@@ -3,9 +3,11 @@ import { appReducer, initialState, openTable, type AppAction } from './app'
 import {
   createCampaign,
   createCharacterCombatants,
+  createEncounter,
   describeDeletion,
   missingCharacters,
   openCampaign,
+  openEncounter,
 } from './campaigns'
 import { createCombatants, emptyTable } from './encounter'
 import { canUndo, historyReducer, startHistory, type HistoryAction } from './history'
@@ -163,6 +165,95 @@ describe('undo', () => {
     )
     expect(names(h.state)).toEqual([])
     expect(theCampaign(h.state)).toMatchObject({ name: 'New', characters: [thorin] })
+  })
+})
+
+describe('several encounters', () => {
+  const crypt = createEncounter('Crypt 1')
+  const open = (id: string): AppAction => ({ type: 'openEncounter', campaignId: empty.id, id })
+  const remove = (id: string): AppAction => ({ type: 'deleteEncounter', campaignId: empty.id, id })
+  const first = empty.encounters[0].id
+  /** On Lyra's turn in round 2 of the first encounter, then on to a new one with a goblin. */
+  const inFirst = run(
+    inCampaign,
+    { type: 'addCombatants', combatants: createCharacterCombatants([lyra], { roll: true }) },
+    { type: 'next' },
+    { type: 'next' },
+  )
+  const inCrypt = run(inFirst, { type: 'addEncounter', campaignId: empty.id, encounter: crypt }, add(goblin))
+
+  it('opens a new one empty, with the same players, characters and turn style', () => {
+    const s = run(inFirst, { type: 'addEncounter', campaignId: empty.id, encounter: crypt })
+    expect(openTable(s)).toEqual({ ...openTable(inFirst), encounter: crypt })
+    expect(crypt).toEqual({ ...emptyTable.encounter, id: crypt.id, name: 'Crypt 1' })
+    expect(theCampaign(s).characters).toEqual([lyra, thorin])
+  })
+
+  it('keeps the place in each one', () => {
+    expect(names(inCrypt)).toEqual(['Goblin'])
+    const back = run(inCrypt, open(first))
+    expect(openTable(back)).toEqual(openTable(inFirst))
+    expect(openTable(back).encounter).toMatchObject({ round: 2 })
+    expect(openTable(run(back, open(crypt.id)))).toEqual(openTable(inCrypt))
+  })
+
+  it('keeps the open one while another campaign or the quick fight is on screen', () => {
+    const s = run(inCrypt, { type: 'openCampaign', id: null }, { type: 'openCampaign', id: empty.id })
+    expect(s).toEqual(inCrypt)
+  })
+
+  it('lets a character be in two at once', () => {
+    expect(missingCharacters([lyra], openTable(inCrypt).encounter.combatants)).toEqual([lyra])
+    const s = run(inCrypt, {
+      type: 'addCombatants',
+      combatants: createCharacterCombatants([lyra], { roll: true }),
+    })
+    expect(names(s)).toEqual(['Lyra', 'Goblin'])
+    expect(names(run(s, open(first)))).toEqual(['Lyra'])
+  })
+
+  it('unlinks a player who leaves in every one', () => {
+    const s = run(inCrypt, { type: 'removePlayer', id: 'sam' }, open(first))
+    expect(openTable(s).encounter.combatants[0]).toMatchObject({ name: 'Lyra' })
+    expect(openTable(s).encounter.combatants[0].playerId).toBeUndefined()
+  })
+
+  it('renames one without touching its fight', () => {
+    const s = run(inCrypt, { type: 'renameEncounter', campaignId: empty.id, id: crypt.id, name: 'Tomb' })
+    expect(openTable(s).encounter).toEqual({ ...openTable(inCrypt).encounter, name: 'Tomb' })
+  })
+
+  it('opens the one before when the open one is deleted, or the next when it was the first', () => {
+    expect(openTable(run(inCrypt, remove(crypt.id)))).toEqual(openTable(inFirst))
+    const s = run(inCrypt, open(first), remove(first))
+    expect(openTable(s)).toEqual(openTable(inCrypt))
+  })
+
+  it('keeps the open one when another is deleted', () => {
+    expect(openTable(run(inCrypt, remove(first)))).toEqual(openTable(inCrypt))
+  })
+
+  it('never deletes the last one, and ignores ones that do not exist', () => {
+    expect(run(inFirst, remove(first))).toEqual(inFirst)
+    expect(run(inCrypt, remove('nope'))).toEqual(inCrypt)
+    expect(run(inCrypt, open('nope'))).toEqual(inCrypt)
+  })
+
+  it('undo starts fresh after switching, but not after renaming', () => {
+    const h = [add(goblin)].reduce(historyReducer, startHistory(inCrypt))
+    const rename: AppAction = { type: 'renameEncounter', campaignId: empty.id, id: crypt.id, name: 'Tomb' }
+    const undone = historyReducer(historyReducer(h, rename), { type: 'undo' })
+    expect(openTable(undone.state).encounter).toEqual({ ...openTable(inCrypt).encounter, name: 'Tomb' })
+    expect(canUndo(historyReducer(h, open(first)))).toBe(false)
+    expect(canUndo(historyReducer(h, remove(crypt.id)))).toBe(false)
+  })
+
+  it('counts them when the campaign is deleted', () => {
+    expect(describeDeletion(theCampaign(inCrypt))).toBe('2 characters, 1 player and 2 encounters')
+  })
+
+  it('falls back to the first when the open one is missing', () => {
+    expect(openEncounter({ ...empty, openEncounterId: 'gone' })).toBe(empty.encounters[0])
   })
 })
 

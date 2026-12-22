@@ -4,13 +4,14 @@
  */
 import { initialState } from '../domain/app'
 import { recordMonsters } from '../domain/numbering'
-import type { AppState, Encounter, Group, Table } from '../domain/types'
+import type { AppState, Campaign, Encounter, Group, Table } from '../domain/types'
 
-export const STORAGE_KEY = 'cadence:v8'
+export const STORAGE_KEY = 'cadence:v9'
 /**
  * Older versions' keys: only read, never changed, so if a newer version ever has to be rolled back,
  * that data is still there.
  */
+const V8_KEY = 'cadence:v8'
 const V7_KEY = 'cadence:v7'
 const V6_KEY = 'cadence:v6'
 const V5_KEY = 'cadence:v5'
@@ -20,8 +21,16 @@ const V2_KEY = 'cadence:v2'
 const V1_KEY = 'cadence:v1'
 
 interface Stored {
-  version: 8
+  version: 9
   state: AppState
+}
+
+/** Version 8 campaigns had one encounter, so none was marked as open: see `openOnlyEncounter`. */
+type StateV8 = Omit<AppState, 'campaigns'> & { campaigns: Omit<Campaign, 'openEncounterId'>[] }
+
+interface StoredV8 {
+  version: 8
+  state: StateV8
 }
 
 /** Version 7 had no campaigns, only one table: see `addCampaigns`. */
@@ -83,15 +92,19 @@ function isTable(value: unknown): value is Table {
   )
 }
 
-function looksCurrent(value: unknown): value is Stored {
-  const v = value as Partial<Stored> | null
+function hasCampaigns(value: unknown): value is Stored | StoredV8 {
+  const v = value as Partial<Stored | StoredV8> | null
   return (
-    v?.version === 8 &&
+    (v?.version === 8 || v?.version === 9) &&
     Array.isArray(v.state?.groups) &&
     isTable(v.state.quickFight) &&
     Array.isArray(v.state.campaigns) &&
     v.state.campaigns.every(
-      (c) => Array.isArray(c?.characters) && isTable({ ...c, encounter: c.encounters?.[0] }),
+      (c) =>
+        Array.isArray(c?.characters) &&
+        Array.isArray(c.encounters) &&
+        c.encounters.length > 0 &&
+        c.encounters.every((encounter) => isTable({ ...c, encounter })),
     )
   )
 }
@@ -145,6 +158,11 @@ function migrate(old: AnyOldStored): StateV7 {
   return addSpotlight(old.state)
 }
 
+function openOnlyEncounter(state: StateV8): AppState {
+  const campaigns = state.campaigns.map((c) => ({ ...c, openEncounterId: c.encounters[0].id }))
+  return { ...state, campaigns }
+}
+
 /** The one table there was becomes the quick fight. */
 function addCampaigns({ groups, encounter, players, turnStyle }: StateV7): AppState {
   return { ...initialState, groups, quickFight: { encounter, players, turnStyle } }
@@ -154,6 +172,7 @@ export function loadState(): AppState {
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(V8_KEY) ??
       localStorage.getItem(V7_KEY) ??
       localStorage.getItem(V6_KEY) ??
       localStorage.getItem(V5_KEY) ??
@@ -163,7 +182,7 @@ export function loadState(): AppState {
       localStorage.getItem(V1_KEY)
     if (!raw) return initialState
     const parsed: unknown = JSON.parse(raw)
-    if (looksCurrent(parsed)) return parsed.state
+    if (hasCampaigns(parsed)) return parsed.version === 9 ? parsed.state : openOnlyEncounter(parsed.state)
     return looksOld(parsed) ? addCampaigns(migrate(parsed)) : initialState
   } catch {
     // Storage blocked (private mode) or corrupted JSON: start fresh.
@@ -173,7 +192,7 @@ export function loadState(): AppState {
 
 export function saveState(state: AppState): void {
   try {
-    const stored: Stored = { version: 8, state }
+    const stored: Stored = { version: 9, state }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // Storage full or blocked: the app still works, it just won't remember.
