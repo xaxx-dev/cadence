@@ -1190,9 +1190,11 @@ describe('campaigns', () => {
     await user.keyboard('Crypt 2{Enter}')
     expect(screen.getByRole('tabpanel', { name: 'Groups' })).toBeVisible()
 
-    await openTab(user, 'Characters')
+    // Leaving with Groups open: coming back still starts on the first tab.
     await user.selectOptions(picker(), 'Quick fight')
     expect(screen.getByRole('tabpanel', { name: 'Add combatant' })).toBeVisible()
+    await user.selectOptions(picker(), 'Phandelver')
+    expect(screen.getByRole('tabpanel', { name: 'Characters' })).toBeVisible()
   })
 
   it('Escape cancels a new campaign and returns the focus', async () => {

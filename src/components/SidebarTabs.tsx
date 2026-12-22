@@ -22,8 +22,9 @@ export function SidebarTabs({ tabs, subject }: Props) {
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   const id = useId()
 
-  const pickedTab = picked.subject === subject && tabs.find((t) => t.id === picked.tabId)
-  const open = pickedTab || tabs[0]
+  // Forgets the choice at once, so coming back to a campaign also starts on the first tab.
+  if (picked.subject !== subject) setPicked({ subject, tabId: tabs[0].id })
+  const open = (picked.subject === subject && tabs.find((t) => t.id === picked.tabId)) || tabs[0]
 
   function handleKeyDown(e: KeyboardEvent) {
     const last = tabs.length - 1
