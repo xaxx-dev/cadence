@@ -1,5 +1,6 @@
 import { useId, useState, type ChangeEvent, type Dispatch, type FormEvent } from 'react'
-import { createCombatants, type Action } from '../domain/encounter'
+import type { AppAction } from '../domain/app'
+import { createCombatants } from '../domain/encounter'
 import { planGroupAdd } from '../domain/groupAdd'
 import { mergeGroups, parseGroupsFile, serializeGroups } from '../domain/groupFile'
 import { unlinkAbsent } from '../domain/players'
@@ -31,7 +32,7 @@ interface Props {
   encounter: Encounter
   players: Player[]
   turnStyle: TurnStyle
-  dispatch: Dispatch<Action>
+  dispatch: Dispatch<AppAction>
 }
 
 export function GroupsPanel({ groups, encounter, players, turnStyle, dispatch }: Props) {

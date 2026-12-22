@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialState, type Action } from './encounter'
+import { initialState, openTable, type AppAction as Action } from './app'
 import { canUndo, historyReducer, MAX_STEPS, startHistory, type HistoryAction } from './history'
 import type { Combatant, Group } from './types'
 
@@ -31,7 +31,7 @@ const roll = (total: number) => ({ total, detail: `new ${total}` })
 
 describe('undo', () => {
   it('has the expected starting point', () => {
-    expect(fight.state.encounter).toMatchObject({ activeId: 'b', round: 2 })
+    expect(openTable(fight.state).encounter).toMatchObject({ activeId: 'b', round: 2 })
     expect(canUndo(fight)).toBe(false)
   })
 
@@ -49,7 +49,7 @@ describe('undo', () => {
     ['clear', { type: 'clear' }],
   ])('reverses: %s', (_, action) => {
     const changed = run(fight, action)
-    expect(changed.state.encounter).not.toEqual(fight.state.encounter)
+    expect(openTable(changed.state).encounter).not.toEqual(openTable(fight.state).encounter)
     expect(canUndo(changed)).toBe(true)
 
     const undone = run(changed, undo)
@@ -64,8 +64,10 @@ describe('undo', () => {
 
   it('brings back the used monster numbers when the last monsters were removed', () => {
     const removed = run(fight, { type: 'remove', id: 'b' }, { type: 'remove', id: 'goblin 3' })
-    expect(removed.state.encounter.usedNumbers).toEqual([])
-    expect(run(removed, undo, undo).state.encounter.usedNumbers).toEqual(fight.state.encounter.usedNumbers)
+    expect(openTable(removed.state).encounter.usedNumbers).toEqual([])
+    expect(openTable(run(removed, undo, undo).state).encounter.usedNumbers).toEqual(
+      openTable(fight.state).encounter.usedNumbers,
+    )
   })
 
   it('goes back strictly in order, latest change first', () => {
@@ -93,7 +95,7 @@ describe('undo', () => {
 describe('typing initiative', () => {
   it('counts consecutive edits to one combatant as one step', () => {
     const typed = run(fight, type('a', null), type('a', 1), type('a', 15))
-    expect(typed.state.encounter.combatants[0].initiative).toBe(15)
+    expect(openTable(typed.state).encounter.combatants[0].initiative).toBe(15)
     expect(run(typed, undo).state).toEqual(fight.state)
   })
 
@@ -147,7 +149,7 @@ describe('what does not count as a step', () => {
       { type: 'deleteGroup', id: 'g1' },
       undo,
     ).state
-    expect(s.encounter).toEqual(fight.state.encounter)
+    expect(openTable(s).encounter).toEqual(openTable(fight.state).encounter)
     expect(s.groups).toEqual([other])
   })
 })

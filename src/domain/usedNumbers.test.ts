@@ -1,51 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import { appReducer, createCombatants, initialState } from './encounter'
+import { tableReducer, createCombatants, emptyTable } from './encounter'
 import { planFormAdd } from './formAdd'
 import { planGroupAdd } from './groupAdd'
-import type { AppState, CombatantKind } from './types'
+import type { Table, CombatantKind } from './types'
 
 /** These tests play out a fight with the same plan + dispatch steps the app uses. */
 const template = (name: string, kind: CombatantKind = 'monster') => ({ name, kind, formula: '10' })
 
-function addByForm(s: AppState, name: string, count = 1, kind?: CombatantKind): AppState {
+function addByForm(s: Table, name: string, count = 1, kind?: CombatantKind): Table {
   const { combatants, usedNumbers } = s.encounter
   const { toAdd, renames } = planFormAdd(template(name, kind), count, combatants, usedNumbers)
-  return appReducer(s, {
+  return tableReducer(s, {
     type: 'addCombatants',
     combatants: createCombatants(toAdd, { roll: true }),
     renames,
   })
 }
 
-function addByGroup(s: AppState, ...members: string[]): AppState {
+function addByGroup(s: Table, ...members: string[]): Table {
   const { combatants, usedNumbers } = s.encounter
   const plan = planGroupAdd(
     members.map((m) => template(m)),
     combatants,
     usedNumbers,
   )
-  return appReducer(s, {
+  return tableReducer(s, {
     type: 'addCombatants',
     combatants: createCombatants(plan.toAdd, { roll: true }),
     renames: plan.renames,
   })
 }
 
-function remove(s: AppState, ...names: string[]): AppState {
+function remove(s: Table, ...names: string[]): Table {
   return names.reduce((state, name) => {
     const found = state.encounter.combatants.find((c) => c.name === name)
     if (!found) throw new Error(`${name} is not in the list`)
-    return appReducer(state, { type: 'remove', id: found.id })
+    return tableReducer(state, { type: 'remove', id: found.id })
   }, s)
 }
 
-const names = (s: AppState) => s.encounter.combatants.map((c) => c.name)
-const threeGoblins = addByForm(initialState, 'Goblin', 3)
+const names = (s: Table) => s.encounter.combatants.map((c) => c.name)
+const threeGoblins = addByForm(emptyTable, 'Goblin', 3)
 
 describe('removed monsters', () => {
   it.each([
-    ['the form', (s: AppState) => addByForm(s, 'goblin')],
-    ['a group', (s: AppState) => addByGroup(s, 'goblin 1')],
+    ['the form', (s: Table) => addByForm(s, 'goblin')],
+    ['a group', (s: Table) => addByGroup(s, 'goblin 1')],
   ])('does not reuse their number when adding from %s, ignoring case', (_, add) => {
     const s = add(remove(threeGoblins, 'Goblin 3'))
     expect(names(s)).toEqual(['Goblin 1', 'Goblin 2', 'goblin 4'])
@@ -59,12 +59,12 @@ describe('removed monsters', () => {
   })
 
   it('numbers the next one after a plain one was removed, so the two can be told apart', () => {
-    const s = remove(addByForm(addByForm(initialState, 'Orc'), 'Goblin'), 'Goblin')
+    const s = remove(addByForm(addByForm(emptyTable, 'Orc'), 'Goblin'), 'Goblin')
     expect(names(addByForm(s, 'Goblin'))).toEqual(['Orc', 'Goblin 1'])
   })
 
   it('still remembers them after Roll all', () => {
-    const s = appReducer(remove(threeGoblins, 'Goblin 3'), {
+    const s = tableReducer(remove(threeGoblins, 'Goblin 3'), {
       type: 'applyRolls',
       rolls: {},
       startCombat: true,
@@ -98,7 +98,7 @@ describe('typed numbers', () => {
 
 describe('renaming a plain monster', () => {
   it('does not happen when number 1 was used by a removed one', () => {
-    const s = remove(addByForm(addByForm(initialState, 'Goblin'), 'Goblin 1'), 'Goblin 1')
+    const s = remove(addByForm(addByForm(emptyTable, 'Goblin'), 'Goblin 1'), 'Goblin 1')
     expect(names(addByForm(s, 'Goblin'))).toEqual(['Goblin', 'Goblin 2'])
     expect(names(addByGroup(s, 'Goblin'))).toEqual(['Goblin', 'Goblin 2'])
   })
@@ -106,7 +106,7 @@ describe('renaming a plain monster', () => {
 
 describe('restarting at 1', () => {
   it('happens on Clear', () => {
-    const s = appReducer(threeGoblins, { type: 'clear' })
+    const s = tableReducer(threeGoblins, { type: 'clear' })
     expect(names(addByForm(s, 'Goblin', 2))).toEqual(['Goblin 1', 'Goblin 2'])
   })
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { appReducer, createCombatants, initialState, rollFor, type Action } from './encounter'
+import { tableReducer, createCombatants, emptyTable, rollFor, type Action } from './encounter'
 import { planFormAdd } from './formAdd'
 import { planGroupAdd } from './groupAdd'
 import { sharingWith, toGroupMembers, toTemplates } from './sharedRoll'
-import type { AppState, CombatantTemplate } from './types'
+import type { Table, CombatantTemplate } from './types'
 
 /** Dice that give 1, 2, 3, ... so every separate roll is different. */
 const countingDice = () => {
@@ -16,22 +16,22 @@ const newId = () => `id${++ids}`
 const goblin: CombatantTemplate = { name: 'Goblin', kind: 'monster', formula: '1d20', sharedRoll: 'new' }
 const klarg: CombatantTemplate = { name: 'Klarg', kind: 'monster', formula: '1d20' }
 
-const run = (s: AppState, ...actions: Action[]) => actions.reduce(appReducer, s)
+const run = (s: Table, ...actions: Action[]) => actions.reduce(tableReducer, s)
 
 /** Adds through the same steps as the Add form. */
-function add(s: AppState, template: CombatantTemplate, count: number, rng = countingDice()): AppState {
+function add(s: Table, template: CombatantTemplate, count: number, rng = countingDice()): Table {
   const plan = planFormAdd(template, count, s.encounter.combatants, s.encounter.usedNumbers)
   const combatants = createCombatants(plan.toAdd, { roll: true, rng, newId })
   return run(s, { type: 'addCombatants', combatants, renames: plan.renames })
 }
 
-const byName = (s: AppState, name: string) => s.encounter.combatants.find((c) => c.name === name)!
-const initiatives = (s: AppState) =>
+const byName = (s: Table, name: string) => s.encounter.combatants.find((c) => c.name === name)!
+const initiatives = (s: Table) =>
   Object.fromEntries(s.encounter.combatants.map((c) => [c.name, c.initiative]))
 
 /** Klarg rolls alone (9), three goblins roll once together (1). */
 const fight = add(
-  add(initialState, klarg, 1, () => 9),
+  add(emptyTable, klarg, 1, () => 9),
   goblin,
   3,
 )
@@ -44,7 +44,7 @@ describe('a shared initiative roll', () => {
   })
 
   it('rolls separately without the option', () => {
-    const s = add(initialState, { ...goblin, sharedRoll: undefined }, 3)
+    const s = add(emptyTable, { ...goblin, sharedRoll: undefined }, 3)
     expect(initiatives(s)).toEqual({ 'Goblin 1': 1, 'Goblin 2': 2, 'Goblin 3': 3 })
   })
 
@@ -113,12 +113,12 @@ describe('saving as a group', () => {
   it('adding the group twice gives two separate shared rolls', () => {
     const members = toTemplates(fight.encounter.combatants).slice(1)
     const rng = countingDice()
-    const addGroup = (s: AppState) => {
+    const addGroup = (s: Table) => {
       const plan = planGroupAdd(members, s.encounter.combatants, s.encounter.usedNumbers)
       const combatants = createCombatants(plan.toAdd, { roll: true, rng, newId })
       return run(s, { type: 'addCombatants', combatants, renames: plan.renames })
     }
-    const s = addGroup(addGroup(initialState))
+    const s = addGroup(addGroup(emptyTable))
     expect(initiatives(s)).toEqual({
       'Goblin 1': 1,
       'Goblin 2': 1,

@@ -1,6 +1,6 @@
 /**
- * All state changes for the app live here, as a pure reducer:
- * (current state, action) -> new state. No randomness, no I/O.
+ * All changes to a table (the fight and the people playing) live here, as a pure reducer:
+ * (current table, action) -> new table. See app.ts for groups and campaigns. No randomness, no I/O.
  * Anything random (dice rolls, new ids) is done *before* dispatching, so this
  * stays predictable and easy to test.
  */
@@ -8,24 +8,15 @@ import { cryptoRng, rollFormula, type RollResult, type Rng } from './dice'
 import { recordMonsters } from './numbering'
 import { sharesRoll } from './sharedRoll'
 import { GM } from './spotlight'
-import type {
-  AppState,
-  Combatant,
-  CombatantTemplate,
-  Encounter,
-  Group,
-  Player,
-  TurnStyle,
-  UsedNumbers,
-} from './types'
+import type { Combatant, CombatantTemplate, Encounter, Player, Table, TurnStyle, UsedNumbers } from './types'
 
-export const initialState: AppState = {
+export const emptyTable: Table = {
   encounter: { combatants: [], activeId: null, round: 1, usedNumbers: [], spotlight: [] },
-  groups: [],
   players: [],
   turnStyle: 'initiative',
 }
 
+/** A change to the open table. */
 export type Action =
   /**
    * Add new combatants, slotting each one in by initiative without reshuffling existing rows.
@@ -55,10 +46,6 @@ export type Action =
   | { type: 'giveSpotlight'; to: string }
   /** Spotlight mode: forget who has gone. */
   | { type: 'newScene' }
-  | { type: 'saveGroup'; group: Group }
-  | { type: 'deleteGroup'; id: string }
-  /** Append already-merged groups (see mergeGroups in groupFile.ts). */
-  | { type: 'importGroups'; groups: Group[] }
   /** Seat a new player at the right-hand end of the table. */
   | { type: 'addPlayer'; player: Player }
   /** Remove a player; their characters stay in the fight, unlinked. */
@@ -138,11 +125,11 @@ function resumeTurn(encounter: Encounter): Encounter {
   return turn ? { ...encounter, activeId: turn.id } : encounter
 }
 
-function withEncounter(state: AppState, encounter: Encounter): AppState {
+function withEncounter(state: Table, encounter: Encounter): Table {
   return { ...state, encounter }
 }
 
-export function appReducer(state: AppState, action: Action): AppState {
+export function tableReducer(state: Table, action: Action): Table {
   const { encounter } = state
   const list = encounter.combatants
 
@@ -250,7 +237,7 @@ export function appReducer(state: AppState, action: Action): AppState {
     }
 
     case 'clear':
-      return withEncounter(state, initialState.encounter)
+      return withEncounter(state, emptyTable.encounter)
 
     case 'setTurnStyle':
       return { ...state, turnStyle: action.turnStyle }
@@ -263,16 +250,6 @@ export function appReducer(state: AppState, action: Action): AppState {
 
     case 'newScene':
       return withEncounter(state, { ...encounter, spotlight: [] })
-
-    case 'saveGroup':
-      return { ...state, groups: [...state.groups, action.group] }
-
-    case 'deleteGroup':
-      return { ...state, groups: state.groups.filter((g) => g.id !== action.id) }
-
-    case 'importGroups':
-      if (action.groups.length === 0) return state
-      return { ...state, groups: [...state.groups, ...action.groups] }
 
     case 'addPlayer':
       return { ...state, players: [...state.players, action.player] }

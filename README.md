@@ -12,6 +12,8 @@ A simple, system-agnostic initiative tracker for tabletop RPGs.
 - **Spotlight** mode for games without a turn order (Daggerheart, Eat the Reich, ...): tap whoever goes next, let the
   GM jump in, and see how many turns everyone has had this scene and who is due one
 - **Undo** steps back through the last 20 changes to the fight (saved groups are not affected)
+- **Campaigns** keep their own players, characters and fight: set characters up once, then add them all to a fight with
+  one click. Without a campaign you are in a **quick fight**. Saved groups are shared by all of them
 - Everything is saved in your browser automatically
 
 ## Run it locally
