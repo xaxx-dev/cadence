@@ -22,13 +22,12 @@ interface Props {
   onDeck: boolean
   /** Only in spotlight mode, where it replaces everything about initiative. */
   spotlight: { turns: number; wentLast: boolean; due: boolean; onGive: () => void } | undefined
-  /** Everyone at the table, for the Played by picker. */
+  /** Everyone at the table, to pick from when editing. */
   players: Player[]
   /** Who plays this combatant, if they are still at the table. */
   player: Player | undefined
-  onSetPlayer: (playerId: string | null) => void
   onReroll: () => void
-  onEdit: (changes: CombatantTemplate) => void
+  onEdit: (changes: CombatantTemplate, playerId: string | null) => void
   onSetOut: (out: boolean) => void
   onRemove: () => void
   onSetInitiative: (value: number | null) => void
@@ -43,7 +42,6 @@ export function CombatantRow(props: Props) {
     spotlight,
     players,
     player,
-    onSetPlayer,
     onReroll,
     onEdit,
     onSetOut,
@@ -78,8 +76,8 @@ export function CombatantRow(props: Props) {
   ]
     .filter(Boolean)
     .join(' ')
-  // A PC always offers the picker once anyone is seated; others only if someone already plays them.
-  const showPicker = players.length > 0 && (kind === 'pc' || player !== undefined)
+  // A PC without a player is worth pointing out once anyone is seated; for others it is normal.
+  const showPlayer = players.length > 0 && (kind === 'pc' || player !== undefined)
 
   return (
     <li
@@ -137,23 +135,15 @@ export function CombatantRow(props: Props) {
         <div className="row__detail">{detail}</div>
       </div>
 
-      {showPicker && (
+      {showPlayer && (
         <div className={player ? 'row__player' : 'row__player row__player--none'}>
           <span className="avatar avatar--small" aria-hidden="true">
             {player ? initials(player.name) : '?'}
           </span>
-          <select
-            aria-label={`Played by, for ${name}`}
-            value={player?.id ?? ''}
-            onChange={(e) => onSetPlayer(e.target.value === '' ? null : e.target.value)}
-          >
-            <option value="">Unassigned</option>
-            {players.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <span className="row__player-name">
+            {player && <span className="visually-hidden">Played by </span>}
+            {player?.name ?? 'Unassigned'}
+          </span>
         </div>
       )}
 
@@ -205,8 +195,10 @@ export function CombatantRow(props: Props) {
           combatant={combatant}
           sharedBy={sharedBy}
           showFormula={!spotlight}
-          onSave={(changes) => {
-            onEdit(changes)
+          players={players}
+          player={player}
+          onSave={(changes, playerId) => {
+            onEdit(changes, playerId)
             closeEdit()
           }}
           onCancel={closeEdit}

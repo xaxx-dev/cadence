@@ -141,9 +141,9 @@ describe('editCombatant', () => {
     { type: 'next' },
   ].reduce((s, action) => tableReducer(s, action as Action), emptyTable)
 
-  const edit = (id: string, changes: Partial<CombatantTemplate>): Action => {
+  const edit = (id: string, changes: Partial<CombatantTemplate>, playerId?: string | null): Action => {
     const { name, kind, formula } = fight.encounter.combatants.find((x) => x.id === id)!
-    return { type: 'editCombatant', id, changes: { name, kind, formula, ...changes } }
+    return { type: 'editCombatant', id, changes: { name, kind, formula, ...changes }, playerId }
   }
 
   it('changes name, type and formula but not initiative, place or turn', () => {
@@ -155,8 +155,15 @@ describe('editCombatant', () => {
     ])
   })
 
+  it('changes only the player, and only when given one', () => {
+    const linked = tableReducer(fight, edit('g1', {}, 'p1'))
+    expect(linked.encounter.combatants[0]).toEqual({ ...fight.encounter.combatants[0], playerId: 'p1' })
+    expect(tableReducer(linked, edit('g1', {}))).toBe(linked)
+    expect(tableReducer(linked, edit('g1', {}, null))).toEqual(fight)
+  })
+
   it('keeps the player link', () => {
-    const linked = tableReducer(fight, { type: 'setPlayer', combatantId: 'g1', playerId: 'p1' })
+    const linked = tableReducer(fight, edit('g1', {}, 'p1'))
     const s = tableReducer(linked, edit('g1', { name: 'Lyra' }))
     expect(s.encounter.combatants[0].playerId).toBe('p1')
   })

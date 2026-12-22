@@ -96,7 +96,7 @@ describe('saving as a group', () => {
 
   it('remembers the player of each member, and nothing else about this fight', () => {
     const { id } = byName(fight, 'Klarg')
-    const s = run(fight, { type: 'setPlayer', combatantId: id, playerId: 'p1' })
+    const s = run(fight, { type: 'editCombatant', id, changes: klarg, playerId: 'p1' })
     const members = toGroupMembers(s.encounter.combatants)
     expect(members).toEqual([
       { ...klarg, playerId: 'p1' },

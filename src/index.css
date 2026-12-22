@@ -575,7 +575,7 @@ input[aria-invalid='true'] {
 .campaign-bar {
   display: grid;
   gap: 8px;
-  flex: 0 1 460px;
+  flex: 0 1 420px;
   min-width: 0;
   margin-left: auto;
 }
@@ -621,14 +621,21 @@ input[aria-invalid='true'] {
   text-overflow: ellipsis;
 }
 
-.encounter-bar__actions {
-  display: flex;
-  flex: 0 1 auto;
-  gap: 8px;
+/* Opened with a ⋯ button: what is rarely needed during a fight. */
+.options {
+  display: grid;
+  gap: 10px;
 }
 
-.encounter-bar > .name-form {
+.options .style-switch {
+  margin-bottom: 0;
+}
+
+.encounter-bar > .options {
   flex: 1 1 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .name-form button[type='submit'] {
@@ -662,13 +669,6 @@ input[aria-invalid='true'] {
   margin-top: 0;
 }
 
-.campaign-actions {
-  display: grid;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
 @media (max-width: 800px) {
   .campaign-bar {
     flex: 1 1 100%;
@@ -679,6 +679,7 @@ input[aria-invalid='true'] {
 /* ---- Players at the table ---- */
 .panel--table {
   grid-column: 1 / -1;
+  padding: 10px 16px;
 }
 
 .at-table {
@@ -698,6 +699,27 @@ input[aria-invalid='true'] {
   flex: 1 1 200px;
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 200px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 12px 4px 5px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
 }
 
 .at-table__compass {
@@ -745,10 +767,6 @@ input[aria-invalid='true'] {
 .seat--deck {
   border-style: dashed;
   border-color: var(--player);
-}
-
-.at-table--arranging .seat:not(.seat--add, .seat--now, .seat--deck) {
-  border-style: dashed;
 }
 
 .seat--add {
@@ -882,45 +900,59 @@ input[aria-invalid='true'] {
   gap: 6px;
 }
 
-.row__player select {
-  width: 140px;
-  /* Mixed with the text colour, as the player's colour alone is too faint on some backgrounds. */
-  border-color: color-mix(in srgb, var(--player) 50%, var(--text));
+.row__player-name {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
 }
 
 .row__player--none .avatar {
   background: transparent;
-  border: 2px dashed var(--danger);
-  color: var(--danger);
+  border: 2px dashed var(--text-muted);
+  color: var(--text-muted);
 }
 
-.row__player--none select {
-  border-style: dashed;
-  border-color: var(--danger);
+.row__player--none .row__player-name {
+  color: var(--text-muted);
 }
 
 .status__player {
   color: var(--text-muted);
 }
 
-/* On a phone seats sit two to a row. */
+/* On a phone seats sit two to a row, and Edit table follows the last player like a word in a sentence. */
 @media (max-width: 520px) {
+  .at-table__bar:has(.chips) {
+    display: block;
+    margin-bottom: -8px; /* the space under the last line */
+  }
+
+  .chips {
+    display: inline;
+  }
+
+  .chip {
+    display: inline-flex;
+    margin: 0 8px 8px 0;
+    vertical-align: middle;
+  }
+
+  .chips + button {
+    margin-bottom: 8px;
+    vertical-align: middle;
+  }
+
   .seats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 /*
- * When the list is too narrow for everything on one line, the picker and buttons get their own line under
+ * When the list is too narrow for everything on one line, the player and buttons get their own line under
  * the name. That depends on the list's own width, not the screen's: on a tablet the sidebar takes a part.
  */
-@container (max-width: 640px) {
+@container (max-width: 520px) {
   .row:has(.row__player) {
     grid-template-columns: auto var(--lead) minmax(0, 1fr) auto;
-  }
-
-  .row:has(.row__player) .row__info {
-    grid-column: 3 / -1;
   }
 
   .row__player {
@@ -928,20 +960,6 @@ input[aria-invalid='true'] {
     grid-row: 2;
   }
 
-  .row:has(.row__player) .row__actions {
-    grid-column: 4;
-    grid-row: 2;
-  }
-
-  .row__player select {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-    max-width: 240px;
-  }
-}
-
-@container (max-width: 460px) {
   .row__info {
     grid-column: 3 / -1;
   }

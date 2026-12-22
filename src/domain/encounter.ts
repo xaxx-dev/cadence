@@ -28,10 +28,11 @@ export type Action =
   /** Also changes everyone who shares a roll with this one. */
   | { type: 'setInitiative'; id: string; initiative: number | null }
   /**
-   * Change what a combatant is. Its initiative, place in the order, turn and player stay the same.
-   * A new formula also goes to everyone who shares its roll.
+   * Change what a combatant is. Its initiative, place in the order and turn stay the same.
+   * A new formula also goes to everyone who shares its roll. `playerId` links it to another player, or
+   * to nobody with null; without it, the player stays the same.
    */
-  | { type: 'editCombatant'; id: string; changes: CombatantTemplate }
+  | { type: 'editCombatant'; id: string; changes: CombatantTemplate; playerId?: string | null }
   /** Take a combatant out of the fight, or bring it back. Taking out the active one passes the turn on. */
   | { type: 'setOut'; id: string; out: boolean }
   | { type: 'sort' }
@@ -52,8 +53,6 @@ export type Action =
   | { type: 'removePlayer'; id: string }
   /** Move a player one seat left (-1) or right (+1). */
   | { type: 'movePlayer'; id: string; by: -1 | 1 }
-  /** Link a combatant to a player, or unlink it with null. */
-  | { type: 'setPlayer'; combatantId: string; playerId: string | null }
 
 /** Highest initiative first, unrolled (null) last. */
 export function compareInitiative(a: Combatant, b: Combatant): number {
@@ -169,9 +168,13 @@ export function tableReducer(state: Table, action: Action): Table {
     case 'editCombatant': {
       const { name, kind, formula } = action.changes
       const old = list.find((c) => c.id === action.id)
-      if (!old || (old.name === name && old.kind === kind && old.formula === formula)) return state
+      if (!old) return state
+      const playerId = action.playerId === undefined ? old.playerId : (action.playerId ?? undefined)
+      const same = old.name === name && old.kind === kind && old.formula === formula
+      if (same && old.playerId === playerId) return state
+      const edited = { ...unlink(old), name, kind, formula, ...(playerId !== undefined && { playerId }) }
       const combatants = list.map((c) => {
-        if (c.id === action.id) return { ...c, name, kind, formula }
+        if (c.id === action.id) return edited
         return sharesRoll(c, old) ? { ...c, formula } : c
       })
       return withEncounter(state, {
@@ -268,14 +271,6 @@ export function tableReducer(state: Table, action: Action): Table {
       const to = from + action.by
       if (from === -1 || to < 0 || to >= state.players.length) return state
       return { ...state, players: moveItem(state.players, from, to) }
-    }
-
-    case 'setPlayer': {
-      const combatants = list.map((c) => {
-        if (c.id !== action.combatantId) return c
-        return action.playerId === null ? unlink(c) : { ...c, playerId: action.playerId }
-      })
-      return withEncounter(state, { ...encounter, combatants })
     }
   }
 }

@@ -89,6 +89,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expectReadable('empty app')
 
     // One player per colour: highlighted rows and seats mix in the player's colour.
+    await page.getByRole('button', { name: 'Add players' }).click()
     for (let i = 0; i < PLAYERS; i++) {
       await page.getByLabel(/^Add players|^Seat \d/).fill(`P${i}`)
       await page.keyboard.press('Enter')
@@ -96,6 +97,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await page.getByLabel(/^Seat \d/).fill('Newcomer')
     await page.keyboard.press('Enter')
+    await expectReadable('editing the table')
+    await page.getByRole('button', { name: 'Done' }).click()
     await add(page, 'Nobody plays me', '9', 'pc')
     await add(page, 'Innkeeper', '8', 'npc')
     await add(page, 'Goblin', '7', 'monster')
@@ -119,6 +122,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
 
     // Spotlight mode: each player's colour with the spotlight, then the GM.
+    await page.getByRole('button', { name: 'More options' }).click()
     await page.getByRole('button', { name: 'Spotlight', exact: true }).click()
     await expectReadable('spotlight open')
     for (let i = 0; i < PLAYERS; i++) {
@@ -135,7 +139,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Initiative', exact: true }).click()
 
     // The focus outline on the page background, a panel and a seat form.
-    await page.getByRole('button', { name: 'Arrange seats' }).click()
+    await page.getByRole('button', { name: 'Edit table' }).click()
     await page.getByRole('button', { name: 'Move P1 one seat left' }).focus()
     await page.keyboard.press('Tab')
     await expectReadable('arranging seats')
@@ -157,12 +161,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Edit character Hero 1' }).click()
     await page.getByRole('form', { name: 'Edit character Hero 1' }).getByLabel('Initiative roll').fill('zzz')
     await page.getByRole('button', { name: 'New character' }).click()
+    await page.getByRole('button', { name: 'More options' }).click()
     await page.getByRole('button', { name: 'Rename campaign' }).click()
+    await page.getByRole('button', { name: 'Encounter options' }).click()
     await page.getByRole('button', { name: 'Rename encounter' }).click()
     await expectReadable('one encounter, renaming')
     await page.getByRole('button', { name: 'New encounter' }).click()
     await page.getByLabel('Encounter name', { exact: true }).fill('Crypt 2')
     await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: 'Encounter options' }).click()
     await page.getByRole('button', { name: 'New encounter' }).click()
     await page.getByRole('button', { name: '+ Add all & roll' }).click()
     await page.getByRole('button', { name: '+ Add all & roll' }).click()

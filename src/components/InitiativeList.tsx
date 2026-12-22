@@ -81,7 +81,6 @@ export function InitiativeList({ encounter, players, turnStyle, dispatch }: Prop
               }
               players={players}
               player={playerFor(c, players)}
-              onSetPlayer={(playerId) => dispatch({ type: 'setPlayer', combatantId: c.id, playerId })}
               onReroll={() =>
                 dispatch({
                   type: 'applyRolls',
@@ -89,7 +88,7 @@ export function InitiativeList({ encounter, players, turnStyle, dispatch }: Prop
                   startCombat: false,
                 })
               }
-              onEdit={(changes) => dispatch({ type: 'editCombatant', id: c.id, changes })}
+              onEdit={(changes, playerId) => dispatch({ type: 'editCombatant', id: c.id, changes, playerId })}
               onSetOut={(out) => dispatch({ type: 'setOut', id: c.id, out })}
               onRemove={() => dispatch({ type: 'remove', id: c.id })}
               onSetInitiative={(initiative) => dispatch({ type: 'setInitiative', id: c.id, initiative })}

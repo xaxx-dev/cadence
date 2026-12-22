@@ -117,7 +117,12 @@ describe('spotlight', () => {
 
 describe('who is due a turn', () => {
   const due = (...actions: Action[]) => [...dueIds(run(scene, ...actions).encounter)]
-  const play = (id: string, playerId: string): Action => ({ type: 'setPlayer', combatantId: id, playerId })
+  const play = (id: string, playerId: string): Action => ({
+    type: 'editCombatant',
+    id,
+    changes: c(id),
+    playerId,
+  })
 
   it('is whoever is two or more turns behind the one with the most', () => {
     expect(due()).toEqual([])

@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { isValidFormula } from '../domain/dice'
-import type { Combatant, CombatantKind, CombatantTemplate } from '../domain/types'
+import type { Combatant, CombatantKind, CombatantTemplate, Player } from '../domain/types'
 
 interface Props {
   combatant: Combatant
@@ -8,16 +8,25 @@ interface Props {
   sharedBy: number
   /** Off in spotlight mode: the formula is kept, but not shown. */
   showFormula: boolean
-  onSave: (changes: CombatantTemplate) => void
+  /** Everyone at the table. */
+  players: Player[]
+  /** Who plays this combatant, if they are still at the table. */
+  player: Player | undefined
+  onSave: (changes: CombatantTemplate, playerId: string | null) => void
   onCancel: () => void
 }
 
 /** Edits a copy of the combatant: nothing changes in the fight until Save. */
-export function EditCombatantForm({ combatant, sharedBy, showFormula, onSave, onCancel }: Props) {
+export function EditCombatantForm(props: Props) {
+  const { combatant, sharedBy, showFormula, players, player, onSave, onCancel } = props
   const [name, setName] = useState(combatant.name)
   const [kind, setKind] = useState<CombatantKind>(combatant.kind)
   const [formula, setFormula] = useState(combatant.formula)
+  const [playerId, setPlayerId] = useState(player?.id ?? '')
   const id = useId()
+
+  // A PC always offers the picker once anyone is seated; others only if someone already plays them.
+  const showPicker = players.length > 0 && (kind === 'pc' || player !== undefined)
 
   const nameValid = name.trim() !== ''
   const formulaValid = isValidFormula(formula)
@@ -30,7 +39,9 @@ export function EditCombatantForm({ combatant, sharedBy, showFormula, onSave, on
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!canSave) return
-    onSave({ name: name.trim(), kind, formula: formula.trim() })
+    // A player who has left since being picked counts as no pick.
+    const chosen = players.some((p) => p.id === playerId) ? playerId : null
+    onSave({ name: name.trim(), kind, formula: formula.trim() }, showPicker ? chosen : null)
   }
 
   function handleKeyDown(e: KeyboardEvent) {
@@ -85,6 +96,20 @@ export function EditCombatantForm({ combatant, sharedBy, showFormula, onSave, on
         <small id={`${id}-formula-help`} className={formulaValid ? 'help' : 'help help--error'}>
           {formulaValid ? formulaHelp : 'Not a valid dice formula'}
         </small>
+      )}
+
+      {showPicker && (
+        <>
+          <label htmlFor={`${id}-player`}>Played by</label>
+          <select id={`${id}-player`} value={playerId} onChange={(e) => setPlayerId(e.target.value)}>
+            <option value="">Unassigned</option>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </>
       )}
 
       <div className="button-row">

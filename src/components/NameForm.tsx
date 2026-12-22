@@ -8,21 +8,19 @@ interface Props {
   placeholder?: string
   submitLabel: string
   onSave: (name: string) => void
-  onClose: () => void
+  onCancel: () => void
 }
 
-/** A one-field form for naming something. Escape closes it. */
+/** A one-field form for naming something. Escape cancels it. */
 export function NameForm(props: Props) {
-  const { title, label, initialName = '', placeholder, submitLabel, onSave, onClose } = props
+  const { title, label, initialName = '', placeholder, submitLabel, onSave, onCancel } = props
   const [name, setName] = useState(initialName)
   const id = useId()
   const trimmed = name.trim()
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (trimmed === '') return
-    onSave(trimmed)
-    onClose()
+    if (trimmed !== '') onSave(trimmed)
   }
 
   return (
@@ -31,7 +29,9 @@ export function NameForm(props: Props) {
       aria-label={title}
       onSubmit={handleSubmit}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose()
+        if (e.key !== 'Escape') return
+        e.stopPropagation() // only this form closes, not the options around it
+        onCancel()
       }}
     >
       <label htmlFor={id}>{label}</label>
