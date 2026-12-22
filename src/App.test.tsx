@@ -12,6 +12,42 @@ async function addCombatant(user: ReturnType<typeof userEvent.setup>, name: stri
   await user.click(screen.getByRole('button', { name: 'Add' }))
 }
 
+type User = ReturnType<typeof userEvent.setup>
+
+const press = (user: User, name: string) => user.click(screen.getByRole('button', { name }))
+
+/** Seats players through "Edit table", then closes it again, as it is during a game. */
+async function seat(user: User, ...names: string[]) {
+  await user.click(screen.getByRole('button', { name: /^(Add players|Edit table)$/ }))
+  for (const name of names) {
+    await user.type(screen.getByPlaceholderText('First name'), name)
+    await press(user, 'Seat')
+  }
+  await press(user, 'Done')
+}
+
+/** Picks who plays a combatant, in its edit form. */
+async function assign(user: User, name: string, player: string) {
+  await press(user, `Edit ${name}`)
+  const form = within(screen.getByRole('form', { name: `Edit ${name}` }))
+  await user.selectOptions(form.getByLabelText('Played by'), player)
+  await user.click(form.getByRole('button', { name: 'Save changes' }))
+}
+
+/** What a combatant's row says about its player. */
+const playerOf = (name: string) =>
+  screen
+    .getAllByTestId('combatant-row')
+    .find((row) => row.querySelector('.row__name')?.textContent === name)
+    ?.querySelector('.row__player-name')?.textContent
+
+/** Opens "More options" (or "Encounter options") if needed, then presses a button in it. */
+async function pressOption(user: User, name: string, menu = 'More options') {
+  const toggle = screen.getByRole('button', { name: menu })
+  if (toggle.getAttribute('aria-expanded') === 'false') await user.click(toggle)
+  await press(user, name)
+}
+
 const rowNames = () =>
   screen.getAllByTestId('combatant-row').map((row) => row.querySelector('.row__name')?.textContent)
 
@@ -268,13 +304,6 @@ describe('Group export/import', () => {
 })
 
 describe('players at the table', () => {
-  async function seat(user: ReturnType<typeof userEvent.setup>, ...names: string[]) {
-    for (const name of names) {
-      await user.type(screen.getByPlaceholderText('First name'), name)
-      await user.click(screen.getByRole('button', { name: 'Seat' }))
-    }
-  }
-
   const seatNames = () =>
     within(screen.getByRole('list', { name: 'Seats, left to right' }))
       .queryAllByText(/^(Alex|Sam|Jo)$/)
@@ -291,11 +320,16 @@ describe('players at the table', () => {
     await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
     await addCombatant(user, 'Goblin', '10')
 
-    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Sam')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    await assign(user, 'Thorin', 'Sam')
+    await assign(user, 'Lyra', 'Alex')
+    await press(user, 'Edit table')
     expect(within(seatOf('Sam')).getByText('plays Thorin')).toBeInTheDocument()
-    // Monsters don't get a picker.
-    expect(screen.queryByLabelText('Played by, for Goblin')).not.toBeInTheDocument()
+    // Monsters don't need a player.
+    expect(playerOf('Goblin')).toBeUndefined()
+    await press(user, 'Edit Goblin')
+    const goblinForm = within(screen.getByRole('form', { name: 'Edit Goblin' }))
+    expect(goblinForm.queryByLabelText('Played by')).not.toBeInTheDocument()
+    await press(user, 'Edit Goblin')
 
     await user.click(screen.getByRole('button', { name: /start/i }))
     expect(screen.getByText('played by Sam')).toBeInTheDocument()
@@ -308,7 +342,7 @@ describe('players at the table', () => {
     expect(within(seatOf('Sam')).getByText('On deck')).toBeInTheDocument()
 
     // A character dies and the player takes over another one.
-    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Unassigned')
+    await assign(user, 'Thorin', 'Unassigned')
     expect(within(seatOf('Sam')).getByText('No character yet')).toBeInTheDocument()
   })
 
@@ -318,7 +352,7 @@ describe('players at the table', () => {
     await seat(user, 'Alex', 'Sam', 'Jo')
     expect(seatNames()).toEqual(['Alex', 'Sam', 'Jo'])
 
-    await user.click(screen.getByRole('button', { name: 'Arrange seats' }))
+    await user.click(screen.getByRole('button', { name: 'Edit table' }))
     expect(screen.getByRole('button', { name: 'Move Alex one seat left' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Move Jo one seat left' }))
     expect(seatNames()).toEqual(['Alex', 'Jo', 'Sam'])
@@ -334,7 +368,7 @@ describe('players at the table', () => {
     render(<App />)
     await seat(user, 'Alex', 'Sam')
     await addCombatant(user, 'Lyra', '12')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    await assign(user, 'Lyra', 'Alex')
 
     const picker = screen.getByLabelText('Played by')
     const options = within(picker)
@@ -344,6 +378,7 @@ describe('players at the table', () => {
 
     await user.selectOptions(picker, 'Sam (no character yet)')
     await addCombatant(user, 'Thorin', '15')
+    await press(user, 'Edit table')
     expect(within(seatOf('Sam')).getByText('plays Thorin')).toBeInTheDocument()
     expect(screen.getByLabelText('Played by')).toHaveValue('')
   })
@@ -354,16 +389,17 @@ describe('players at the table', () => {
     const { unmount } = render(<App />)
     await seat(user, 'Alex')
     await addCombatant(user, 'Lyra', '12')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    await assign(user, 'Lyra', 'Alex')
     await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await user.click(screen.getByRole('button', { name: 'Clear' }))
 
     unmount()
     render(<App />)
+    await press(user, 'Edit table')
     expect(within(seatOf('Alex')).getByText('No character yet')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
-    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Alex')
+    expect(playerOf('Lyra')).toBe('Played by Alex')
     expect(within(seatOf('Alex')).getByText('plays Lyra')).toBeInTheDocument()
   })
 
@@ -374,17 +410,17 @@ describe('players at the table', () => {
     await seat(user, 'Alex', 'Sam')
     await addCombatant(user, 'Lyra', '12')
     await addCombatant(user, 'Thorin', '15')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
-    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Sam')
+    await assign(user, 'Lyra', 'Alex')
+    await assign(user, 'Thorin', 'Sam')
     await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await user.click(screen.getByRole('button', { name: 'Clear' }))
 
-    await user.click(screen.getByRole('button', { name: 'Arrange seats' }))
+    await user.click(screen.getByRole('button', { name: 'Edit table' }))
     await user.click(screen.getByRole('button', { name: 'Remove Alex from the table' }))
     await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
-    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Unassigned')
-    expect(screen.getByLabelText('Played by, for Thorin')).toHaveDisplayValue('Sam')
+    expect(playerOf('Lyra')).toBe('Unassigned')
+    expect(playerOf('Thorin')).toBe('Played by Sam')
   })
 
   it('links a PC from a group to a player who already has a character, and leaves PCs already here alone', async () => {
@@ -394,20 +430,20 @@ describe('players at the table', () => {
     await seat(user, 'Alex', 'Sam')
     await addCombatant(user, 'Lyra', '12')
     await addCombatant(user, 'Thorin', '15')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
-    await user.selectOptions(screen.getByLabelText('Played by, for Thorin'), 'Alex')
+    await assign(user, 'Lyra', 'Alex')
+    await assign(user, 'Thorin', 'Alex')
     await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     // Thorin leaves and Sam takes over Lyra. The group still says Alex plays both.
     await user.click(screen.getByRole('button', { name: 'Remove Thorin' }))
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Sam')
+    await assign(user, 'Lyra', 'Sam')
     await addCombatant(user, 'Vex', '3')
-    await user.selectOptions(screen.getByLabelText('Played by, for Vex'), 'Alex')
+    await assign(user, 'Vex', 'Alex')
     await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
-    expect(screen.getByLabelText('Played by, for Thorin')).toHaveDisplayValue('Alex')
-    expect(screen.getByLabelText('Played by, for Vex')).toHaveDisplayValue('Alex')
-    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Sam')
+    expect(playerOf('Thorin')).toBe('Played by Alex')
+    expect(playerOf('Vex')).toBe('Played by Alex')
+    expect(playerOf('Lyra')).toBe('Played by Sam')
   })
 
   it('removes a player from the table and leaves their character unassigned', async () => {
@@ -416,12 +452,57 @@ describe('players at the table', () => {
     render(<App />)
     await seat(user, 'Alex', 'Sam')
     await addCombatant(user, 'Lyra', '12')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Alex')
+    await assign(user, 'Lyra', 'Alex')
 
-    await user.click(screen.getByRole('button', { name: 'Arrange seats' }))
+    await user.click(screen.getByRole('button', { name: 'Edit table' }))
     await user.click(screen.getByRole('button', { name: 'Remove Alex from the table' }))
     expect(seatNames()).toEqual(['Sam'])
-    expect(screen.getByLabelText('Played by, for Lyra')).toHaveValue('')
+    expect(playerOf('Lyra')).toBe('Unassigned')
+  })
+})
+
+describe('a calm page', () => {
+  it('shows only the players until the table is edited', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(screen.getByText('No players yet.')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('First name')).not.toBeInTheDocument()
+    await press(user, 'Add players')
+    expect(screen.getByPlaceholderText('First name')).toHaveFocus()
+    await user.keyboard('Sam{Enter}')
+    await press(user, 'Done')
+    expect(screen.getByRole('button', { name: 'Edit table' })).toHaveFocus()
+    expect(screen.getByRole('list', { name: 'Seats, left to right' })).toHaveTextContent('Sam')
+    expect(screen.queryByRole('button', { name: /one seat|Remove Sam/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps options closed until asked, and Escape closes them again', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(screen.queryByRole('button', { name: 'Spotlight' })).not.toBeInTheDocument()
+    await press(user, 'More options')
+    // A quick fight can't be renamed or deleted.
+    expect(screen.queryByRole('button', { name: /campaign$/ })).toHaveTextContent('New campaign')
+    screen.getByRole('button', { name: 'Spotlight' }).focus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'Spotlight' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More options' })).toHaveFocus()
+  })
+
+  it('changes a name and player together, and undoes both in one step', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await seat(user, 'Sam')
+    await addCombatant(user, 'Lira', '12')
+    expect(playerOf('Lira')).toBe('Unassigned')
+    await press(user, 'Edit Lira')
+    const form = within(screen.getByRole('form', { name: 'Edit Lira' }))
+    await user.selectOptions(form.getByLabelText('Played by'), 'Sam')
+    await user.clear(form.getByLabelText('Name'))
+    await user.type(form.getByLabelText('Name'), 'Lyra{Enter}')
+    expect(playerOf('Lyra')).toBe('Played by Sam')
+    await user.click(screen.getByRole('button', { name: /undo/i }))
+    expect(playerOf('Lira')).toBe('Unassigned')
   })
 })
 
@@ -582,10 +663,9 @@ describe('out of the fight', () => {
   it('does not call a player whose character is out', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await user.type(screen.getByLabelText(/add players/i), 'Sam')
-    await user.click(screen.getByRole('button', { name: 'Seat' }))
+    await seat(user, 'Sam')
     await addCombatant(user, 'Lyra', '12')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Sam')
+    await assign(user, 'Lyra', 'Sam')
     await user.click(screen.getByRole('button', { name: /start/i }))
     expect(screen.getByText('Your turn')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Take Lyra out of the fight' }))
@@ -648,21 +728,19 @@ describe('sharing one roll', () => {
 })
 
 describe('spotlight mode', () => {
-  type User = ReturnType<typeof userEvent.setup>
   const click = (user: User, name: string) => user.click(screen.getByRole('button', { name }))
   const row = (name: string) =>
     screen.getAllByTestId('combatant-row').find((r) => r.querySelector('.row__name')?.textContent === name)!
 
   /** Sam at the table; Rogue (played by Sam), Wizard and a Goblin, added in initiative mode, then switched. */
   async function startScene(user: User) {
-    await user.type(screen.getByLabelText('Add players, starting on your left'), 'Sam')
-    await click(user, 'Seat')
+    await seat(user, 'Sam')
     await addCombatant(user, 'Rogue', '18')
     await addCombatant(user, 'Wizard', '12')
     await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
     await addCombatant(user, 'Goblin', '7')
-    await user.selectOptions(screen.getByLabelText('Played by, for Rogue'), 'Sam')
-    await click(user, 'Spotlight')
+    await assign(user, 'Rogue', 'Sam')
+    await pressOption(user, 'Spotlight')
   }
 
   it('passes the spotlight in any order, with a GM turn in between, and counts turns', async () => {
@@ -722,11 +800,11 @@ describe('spotlight mode', () => {
     await click(user, 'Add group Everyone')
     expect(rowNames()).toEqual(['Wizard', 'Goblin 1', 'Rogue', 'Goblin 2'])
 
-    await click(user, 'Initiative')
+    await pressOption(user, 'Initiative')
     expect(screen.getByLabelText('Initiative for Rogue')).toHaveValue(null)
     expect(screen.getByLabelText('Initiative for Wizard')).toHaveValue(12)
     await user.type(screen.getByLabelText('Initiative roll'), 'zzz')
-    await click(user, 'Spotlight')
+    await pressOption(user, 'Spotlight')
     await user.type(screen.getByLabelText('Name'), 'Ogre')
     await click(user, 'Add')
     expect(rowNames().at(-1)).toBe('Ogre')
@@ -754,9 +832,9 @@ describe('spotlight mode', () => {
     expect(seat.getByText('Due a turn')).toBeInTheDocument()
     expect(within(row('Goblin')).queryByText('Due a turn')).not.toBeInTheDocument()
 
-    await click(user, 'Initiative')
+    await pressOption(user, 'Initiative')
     expect(screen.queryByText('Due a turn')).not.toBeInTheDocument()
-    await click(user, 'Spotlight')
+    await pressOption(user, 'Spotlight')
     await click(user, 'Give Rogue the spotlight')
     expect(screen.queryByText('Due a turn')).not.toBeInTheDocument()
   })
@@ -775,31 +853,30 @@ describe('spotlight mode', () => {
     const user = userEvent.setup()
     const { unmount } = render(<App />)
     await startScene(user)
-    await click(user, 'Initiative')
+    await pressOption(user, 'Initiative')
     await user.click(screen.getByRole('button', { name: /start/i }))
     await user.click(screen.getByRole('button', { name: /next/i }))
-    await click(user, 'Spotlight')
+    await pressOption(user, 'Spotlight')
     await click(user, 'Give Rogue the spotlight')
     unmount()
     render(<App />)
     expect(screen.getByText('Rogue has the spotlight')).toBeInTheDocument()
+    await press(user, 'More options')
     expect(screen.getByRole('button', { name: 'Spotlight' })).toHaveAttribute('aria-pressed', 'true')
 
-    await click(user, 'Initiative')
+    await pressOption(user, 'Initiative')
     expect(screen.getByText('Wizard’s turn')).toBeInTheDocument()
     expect(rowNames()).toEqual(['Rogue', 'Wizard', 'Goblin'])
   })
 })
 
 describe('campaigns', () => {
-  type User = ReturnType<typeof userEvent.setup>
-
   const picker = () => screen.getByLabelText('Campaign')
   const characters = () => within(screen.getByRole('region', { name: 'Characters' }))
   const button = (name: string) => screen.getByRole('button', { name })
 
   async function createCampaign(user: User, name: string) {
-    await user.click(button('New campaign'))
+    await pressOption(user, 'New campaign')
     await user.type(screen.getByLabelText('Campaign name'), name)
     await user.click(button('Create campaign'))
   }
@@ -812,11 +889,6 @@ describe('campaigns', () => {
     await user.type(form.getByLabelText('Initiative roll'), formula)
     if (player) await user.selectOptions(form.getByLabelText('Played by'), player)
     await user.click(form.getByRole('button', { name: 'Add character' }))
-  }
-
-  async function seat(user: User, name: string) {
-    await user.type(screen.getByPlaceholderText('First name'), name)
-    await user.click(button('Seat'))
   }
 
   it('opens on a quick fight, with nothing extra to click', async () => {
@@ -841,7 +913,7 @@ describe('campaigns', () => {
     expect(picker()).toHaveDisplayValue('Phandelver')
     await user.click(button('+ Add all & roll'))
     expect(rowNames()).toEqual(['Thorin', 'Lyra'])
-    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Sam')
+    expect(playerOf('Lyra')).toBe('Played by Sam')
 
     await user.click(button('+ Add all & roll'))
     expect(screen.getByText('Everyone is already in the fight.')).toBeInTheDocument()
@@ -865,7 +937,7 @@ describe('campaigns', () => {
     render(<App />)
     await seat(user, 'Sam')
     await addCombatant(user, 'Lyra', '12')
-    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Sam')
+    await assign(user, 'Lyra', 'Sam')
     await user.click(button('Start ▶'))
     await createCampaign(user, 'Phandelver')
 
@@ -881,14 +953,14 @@ describe('campaigns', () => {
     render(<App />)
     await seat(user, 'Sam')
     await addCombatant(user, 'Alice', '5')
-    await user.click(button('New campaign'))
+    await pressOption(user, 'New campaign')
     await user.type(screen.getByLabelText('Campaign name'), 'Daggerheart')
     await user.click(screen.getByLabelText('Move the current players and fight into it'))
     await user.click(button('Create campaign'))
     expect(screen.queryAllByTestId('combatant-row')).toHaveLength(0)
 
     await addCombatant(user, 'Bob', '7')
-    await user.click(button('Spotlight'))
+    await pressOption(user, 'Spotlight')
     await user.selectOptions(picker(), 'Quick fight')
     expect(rowNames()).toEqual(['Alice'])
     expect(screen.getByText('Sam', { selector: '.seat__name' })).toBeInTheDocument()
@@ -910,9 +982,9 @@ describe('campaigns', () => {
     await user.click(button('Start ▶'))
     await user.click(button('Next ▶'))
 
-    await user.click(button('New encounter'))
+    await pressOption(user, 'New encounter', 'Encounter options')
     await user.keyboard('Crypt 2{Enter}')
-    expect(button('New encounter')).toHaveFocus()
+    expect(button('Encounter options')).toHaveFocus()
     expect(screen.getByLabelText('Encounter')).toHaveDisplayValue('Crypt 2')
     expect(screen.queryAllByTestId('combatant-row')).toHaveLength(0)
     await addCombatant(user, 'Ghoul', '9')
@@ -939,26 +1011,28 @@ describe('campaigns', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<App />)
     await createCampaign(user, 'Phandelver')
+    await press(user, 'Encounter options')
     expect(button('Delete encounter')).toBeDisabled()
-    await user.click(button('Rename encounter'))
+    await pressOption(user, 'Rename encounter', 'Encounter options')
     await user.clear(screen.getByLabelText('New encounter name'))
     await user.keyboard('Crypt 1{Enter}')
     expect(screen.getByLabelText('Encounter')).toHaveDisplayValue('Crypt 1')
-    expect(button('Rename encounter')).toHaveFocus()
+    expect(button('Encounter options')).toHaveFocus()
 
-    await user.click(button('New encounter'))
+    await pressOption(user, 'New encounter', 'Encounter options')
     await user.keyboard('Crypt 2{Enter}')
     await addCombatant(user, 'Ghoul', '9')
-    await user.click(button('Delete encounter'))
+    await pressOption(user, 'Delete encounter', 'Encounter options')
     expect(confirm).toHaveBeenLastCalledWith(
       'Delete encounter "Crypt 2" and everyone in it? This can\'t be undone.',
     )
     expect(rowNames()).toEqual(['Ghoul'])
 
     confirm.mockReturnValue(true)
-    await user.click(button('Delete encounter'))
+    await pressOption(user, 'Delete encounter', 'Encounter options')
     expect(screen.getByLabelText('Encounter')).toHaveDisplayValue('Crypt 1')
     expect(screen.getByLabelText('Encounter')).toHaveFocus()
+    await press(user, 'Encounter options')
     expect(button('Delete encounter')).toBeDisabled()
   })
 
@@ -984,27 +1058,27 @@ describe('campaigns', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<App />)
     await addCombatant(user, 'Alice', '5')
-    await user.click(button('New campaign'))
+    await pressOption(user, 'New campaign')
     await user.type(screen.getByLabelText('Campaign name'), 'Phandalin')
     await user.click(screen.getByLabelText('Move the current players and fight into it'))
     await user.click(button('Create campaign'))
     await addCharacter(user, 'Lyra', '12')
     await user.click(button('+ Add all & roll'))
 
-    await user.click(button('Rename campaign'))
+    await pressOption(user, 'Rename campaign')
     await user.clear(screen.getByLabelText('New name'))
     await user.type(screen.getByLabelText('New name'), 'Phandelver{Enter}')
     expect(picker()).toHaveDisplayValue('Phandelver')
-    expect(button('Rename campaign')).toHaveFocus()
+    expect(button('More options')).toHaveFocus()
 
-    await user.click(button('Delete campaign'))
+    await pressOption(user, 'Delete campaign')
     expect(confirm).toHaveBeenLastCalledWith(
       'Delete campaign "Phandelver"? This also deletes 1 character and its current fight. This can\'t be undone.',
     )
     expect(rowNames()).toEqual(['Lyra'])
 
     confirm.mockReturnValue(true)
-    await user.click(button('Delete campaign'))
+    await pressOption(user, 'Delete campaign')
     expect(picker()).toHaveDisplayValue('Quick fight')
     expect(rowNames()).toEqual(['Alice'])
     expect(screen.queryByRole('option', { name: 'Phandelver' })).not.toBeInTheDocument()
@@ -1042,7 +1116,7 @@ describe('campaigns', () => {
     render(<App />)
     await createCampaign(user, 'Daggerheart')
     await addCharacter(user, 'Lyra', '12')
-    await user.click(button('Spotlight'))
+    await pressOption(user, 'Spotlight')
     const form = within(screen.getByRole('form', { name: 'New character' }))
     expect(form.queryByLabelText('Initiative roll')).not.toBeInTheDocument()
     await user.click(button('+ Add all'))
@@ -1052,7 +1126,7 @@ describe('campaigns', () => {
   it('Escape cancels a new campaign and returns the focus', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await user.click(button('New campaign'))
+    await pressOption(user, 'New campaign')
     await user.keyboard('Half{Escape}')
     expect(screen.queryByLabelText('Campaign name')).not.toBeInTheDocument()
     expect(button('New campaign')).toHaveFocus()

@@ -9,17 +9,25 @@ interface Props {
   dispatch: Dispatch<AppAction>
 }
 
-/** Switches between the encounters of the open campaign, and creates, renames and deletes them. */
+/** Switches between the encounters of the open campaign. Its options create, rename and delete them. */
 export function EncounterBar({ campaign, dispatch }: Props) {
   const { id: campaignId, encounters } = campaign
   const current = openEncounter(campaign)
+  const [open, setOpen] = useState(false)
   const [form, setForm] = useState<'new' | 'rename' | null>(null)
   const picker = useRef<HTMLSelectElement>(null)
+  const optionsButton = useRef<HTMLButtonElement>(null)
   const newButton = useRef<HTMLButtonElement>(null)
   const renameButton = useRef<HTMLButtonElement>(null)
   const id = useId()
 
-  function closeForm() {
+  function closeOptions() {
+    setForm(null)
+    setOpen(false)
+    optionsButton.current?.focus()
+  }
+
+  function cancelForm() {
     const button = form === 'new' ? newButton : renameButton
     setForm(null)
     button.current?.focus()
@@ -28,9 +36,8 @@ export function EncounterBar({ campaign, dispatch }: Props) {
   function handleDelete() {
     const who = current.combatants.length > 0 ? ' and everyone in it' : ''
     if (!window.confirm(`Delete encounter "${current.name}"${who}? This can't be undone.`)) return
-    setForm(null)
+    closeOptions()
     dispatch({ type: 'deleteEncounter', campaignId, id: current.id })
-    // Delete is disabled once one encounter is left, which would drop the focus.
     picker.current?.focus()
   }
 
@@ -43,6 +50,7 @@ export function EncounterBar({ campaign, dispatch }: Props) {
         value={current.id}
         onChange={(e) => {
           setForm(null)
+          setOpen(false)
           dispatch({ type: 'openEncounter', campaignId, id: e.target.value })
         }}
       >
@@ -52,58 +60,86 @@ export function EncounterBar({ campaign, dispatch }: Props) {
           </option>
         ))}
       </select>
-      <div className="encounter-bar__actions">
-        <button
-          ref={newButton}
-          type="button"
-          aria-label="New encounter"
-          aria-expanded={form === 'new'}
-          onClick={() => setForm(form === 'new' ? null : 'new')}
-        >
-          New
-        </button>
-        <button
-          ref={renameButton}
-          type="button"
-          aria-label="Rename encounter"
-          aria-expanded={form === 'rename'}
-          onClick={() => setForm(form === 'rename' ? null : 'rename')}
-        >
-          Rename
-        </button>
-        <button
-          type="button"
-          className="danger"
-          aria-label="Delete encounter"
-          disabled={encounters.length === 1}
-          title={encounters.length === 1 ? 'A campaign keeps at least one encounter' : undefined}
-          onClick={handleDelete}
-        >
-          Delete
-        </button>
-      </div>
+      <button
+        ref={optionsButton}
+        type="button"
+        aria-label="Encounter options"
+        title="Encounter options"
+        aria-expanded={open}
+        onClick={() => {
+          setForm(null)
+          setOpen(!open)
+        }}
+      >
+        ⋯
+      </button>
 
-      {form === 'new' && (
-        <NameForm
-          key="new"
-          title="New encounter"
-          label="Encounter name"
-          placeholder="e.g. Crypt 1"
-          submitLabel="Create"
-          onSave={(name) => dispatch({ type: 'addEncounter', campaignId, encounter: createEncounter(name) })}
-          onClose={closeForm}
-        />
-      )}
-      {form === 'rename' && (
-        <NameForm
-          key="rename"
-          title="Rename encounter"
-          label="New encounter name"
-          initialName={current.name}
-          submitLabel="Save name"
-          onSave={(name) => dispatch({ type: 'renameEncounter', campaignId, id: current.id, name })}
-          onClose={closeForm}
-        />
+      {open && (
+        <div
+          className="options"
+          role="group"
+          aria-label="Encounter options"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') closeOptions()
+          }}
+        >
+          <div className="button-row">
+            <button
+              ref={newButton}
+              type="button"
+              aria-expanded={form === 'new'}
+              onClick={() => setForm(form === 'new' ? null : 'new')}
+            >
+              New encounter
+            </button>
+            <button
+              ref={renameButton}
+              type="button"
+              aria-expanded={form === 'rename'}
+              onClick={() => setForm(form === 'rename' ? null : 'rename')}
+            >
+              Rename encounter
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={encounters.length === 1}
+              title={encounters.length === 1 ? 'A campaign keeps at least one encounter' : undefined}
+              onClick={handleDelete}
+            >
+              Delete encounter
+            </button>
+          </div>
+
+          {form === 'new' && (
+            <NameForm
+              key="new"
+              title="New encounter"
+              label="Encounter name"
+              placeholder="e.g. Crypt 1"
+              submitLabel="Create"
+              onSave={(name) => {
+                dispatch({ type: 'addEncounter', campaignId, encounter: createEncounter(name) })
+                closeOptions()
+              }}
+              onCancel={cancelForm}
+            />
+          )}
+          {form === 'rename' && (
+            <NameForm
+              key="rename"
+              title="Rename encounter"
+              label="New encounter name"
+              initialName={current.name}
+              submitLabel="Save name"
+              onSave={(name) => {
+                dispatch({ type: 'renameEncounter', campaignId, id: current.id, name })
+                closeOptions()
+              }}
+              onCancel={cancelForm}
+            />
+          )}
+        </div>
       )}
     </div>
   )

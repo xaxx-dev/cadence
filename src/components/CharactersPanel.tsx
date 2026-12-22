@@ -1,21 +1,15 @@
 import { useRef, useState, type Dispatch } from 'react'
 import type { AppAction } from '../domain/app'
-import {
-  createCharacterCombatants,
-  describeDeletion,
-  missingCharacters,
-  openEncounter,
-} from '../domain/campaigns'
+import { createCharacterCombatants, missingCharacters, openEncounter } from '../domain/campaigns'
 import type { Campaign, Character } from '../domain/types'
 import { CharacterForm } from './CharacterForm'
-import { NameForm } from './NameForm'
 
 interface Props {
   campaign: Campaign
   dispatch: Dispatch<AppAction>
 }
 
-/** The open campaign: its characters, and renaming or deleting it. */
+/** The open campaign: its characters. See CampaignBar for the rest. */
 export function CharactersPanel({ campaign, dispatch }: Props) {
   const { id: campaignId, characters, players, turnStyle } = campaign
   const { id: encounterId, combatants } = openEncounter(campaign)
@@ -85,8 +79,6 @@ export function CharactersPanel({ campaign, dispatch }: Props) {
       <button ref={newButton} type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
         New character
       </button>
-
-      <CampaignActions campaign={campaign} dispatch={dispatch} />
     </div>
   )
 }
@@ -160,51 +152,5 @@ function CharacterItem({ character, campaign, inFight, onAdd, dispatch }: ItemPr
         />
       )}
     </li>
-  )
-}
-
-function CampaignActions({ campaign, dispatch }: Props) {
-  const [renaming, setRenaming] = useState(false)
-  const renameButton = useRef<HTMLButtonElement>(null)
-
-  function closeRename() {
-    setRenaming(false)
-    renameButton.current?.focus()
-  }
-
-  function handleDelete() {
-    const lost = describeDeletion(campaign)
-    const what = lost === '' ? '' : ` This also deletes ${lost}.`
-    if (window.confirm(`Delete campaign "${campaign.name}"?${what} This can't be undone.`)) {
-      dispatch({ type: 'deleteCampaign', id: campaign.id })
-    }
-  }
-
-  return (
-    <div className="campaign-actions">
-      <div className="button-row">
-        <button
-          ref={renameButton}
-          type="button"
-          aria-expanded={renaming}
-          onClick={() => setRenaming(!renaming)}
-        >
-          Rename campaign
-        </button>
-        <button type="button" className="danger" onClick={handleDelete}>
-          Delete campaign
-        </button>
-      </div>
-      {renaming && (
-        <NameForm
-          title="Rename campaign"
-          label="New name"
-          initialName={campaign.name}
-          submitLabel="Rename"
-          onSave={(name) => dispatch({ type: 'renameCampaign', id: campaign.id, name })}
-          onClose={closeRename}
-        />
-      )}
-    </div>
   )
 }

@@ -6,6 +6,21 @@ async function addCombatant(page: Page, name: string, formula: string) {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
 }
 
+/** Seats Sam through "Edit table", then closes it again, as it is during a game. */
+async function seatSam(page: Page) {
+  await page.getByRole('button', { name: 'Add players' }).click()
+  await page.getByLabel('Add players, starting on your left').fill('Sam')
+  await page.getByRole('button', { name: 'Seat', exact: true }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+}
+
+async function samPlaysRogue(page: Page) {
+  await page.getByRole('button', { name: 'Edit Rogue' }).click()
+  const form = page.getByRole('form', { name: 'Edit Rogue' })
+  await form.getByLabel('Played by').selectOption('Sam')
+  await form.getByRole('button', { name: 'Save changes' }).click()
+}
+
 const rows = (page: Page) => page.getByTestId('combatant-row')
 
 test('run a short combat', async ({ page }) => {
@@ -129,11 +144,10 @@ test('edit a combatant with the keyboard, without sideways scrolling', async ({ 
 
 test('take a combatant out of the fight and bring it back', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Add players, starting on your left').fill('Sam')
-  await page.getByRole('button', { name: 'Seat', exact: true }).click()
+  await seatSam(page)
   await addCombatant(page, 'Rogue', '18')
   await addCombatant(page, 'Goblin', '7')
-  await page.getByLabel('Played by, for Rogue').selectOption('Sam')
+  await samPlaysRogue(page)
   await page.getByRole('button', { name: /start/i }).click()
 
   // It was Rogue's turn, so the turn moves on at once.
@@ -181,13 +195,14 @@ test('minions share one roll, also from a saved group after a reload', async ({ 
 
 test('spotlight mode: pass turns around, then go back to initiative', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Add players, starting on your left').fill('Sam')
-  await page.getByRole('button', { name: 'Seat', exact: true }).click()
+  await seatSam(page)
   await addCombatant(page, 'Rogue', '18')
   await addCombatant(page, 'Wizard', '7')
-  await page.getByLabel('Played by, for Rogue').selectOption('Sam')
+  await samPlaysRogue(page)
   await page.getByRole('button', { name: /start/i }).click()
+  await page.getByRole('button', { name: 'More options' }).click()
   await page.getByRole('button', { name: 'Spotlight', exact: true }).click()
+  await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Give Wizard the spotlight' }).click()
   await page.getByRole('button', { name: 'Give the GM the spotlight' }).click()
@@ -213,6 +228,7 @@ test('spotlight mode: pass turns around, then go back to initiative', async ({ p
   }
   await page.setViewportSize(size)
 
+  await page.getByRole('button', { name: 'More options' }).click()
   await page.getByRole('button', { name: 'Initiative', exact: true }).click()
   await expect(page.getByText('Rogue’s turn')).toBeVisible()
   await expect(page.getByLabel('Initiative for Wizard')).toHaveValue('7')
@@ -227,14 +243,17 @@ test('campaign with its own characters, by touch or mouse', async ({ page, hasTo
   await page.goto('/')
   await addCombatant(page, 'Bandit', '3')
 
+  await press('More options')
   await press('New campaign')
   await page.getByLabel('Campaign name').fill('A campaign with quite a long name, as people do')
   await page.getByLabel('Move the current players and fight into it').uncheck()
   await press('Create campaign')
   await expect(rows(page)).toHaveCount(0)
 
+  await press('Add players')
   await page.getByLabel('Add players, starting on your left').fill('Sam')
   await press('Seat')
+  await press('Done')
   await press('New character')
   const form = page.getByRole('form', { name: 'New character' })
   for (const [name, roll] of [
@@ -247,6 +266,7 @@ test('campaign with its own characters, by touch or mouse', async ({ page, hasTo
     await press('Add character')
   }
   await press('Edit character Lyra')
+  await press('More options')
   await press('Rename campaign')
 
   // Everything open at once must still fit, also on a small phone.
@@ -264,6 +284,7 @@ test('campaign with its own characters, by touch or mouse', async ({ page, hasTo
   await page.reload()
   await expect(rows(page)).toHaveCount(2)
 
+  await press('More options')
   await press('Delete campaign')
   await expect(page.getByLabel('Campaign', { exact: true })).toHaveValue('')
   await expect(rows(page)).toHaveCount(1)
@@ -275,11 +296,13 @@ test('campaign with only the keyboard, taking over the quick fight', async ({ pa
   await addCombatant(page, 'Rogue', '18')
   await page.getByRole('button', { name: /start/i }).click()
 
+  await page.getByRole('button', { name: 'More options' }).focus()
+  await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'New campaign' }).focus()
   await page.keyboard.press('Enter')
   await page.keyboard.type('Phandelver')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: 'New campaign' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'More options' })).toBeFocused()
   await expect(page.getByText('Rogue’s turn')).toBeVisible()
 
   await page.getByRole('button', { name: 'New character' }).focus()
@@ -305,12 +328,14 @@ test('prepare two encounters and switch between them, by touch or mouse', async 
   const picker = page.getByLabel('Encounter', { exact: true })
   await page.goto('/')
   await addCombatant(page, 'Rogue', '18')
+  await press('More options')
   await press('New campaign')
   await page.getByLabel('Campaign name').fill('Phandelver')
   await press('Create campaign')
   await expect(picker).toHaveValue(/.+/)
   await page.getByRole('button', { name: /start/i }).click()
 
+  await press('Encounter options')
   await press('New encounter')
   await page.getByLabel('Encounter name', { exact: true }).fill('The crypt below the old ruined manor house')
   await press('Create')
@@ -318,6 +343,7 @@ test('prepare two encounters and switch between them, by touch or mouse', async 
   await addCombatant(page, 'Ghoul', '9')
 
   // With a long name and a form open it must still fit, also on a small phone.
+  await press('Encounter options')
   await press('Rename encounter')
   const size = page.viewportSize()!
   for (const width of [size.width, 360]) {
@@ -336,7 +362,24 @@ test('prepare two encounters and switch between them, by touch or mouse', async 
 
   await picker.selectOption({ index: 1 })
   await expect(rows(page).first()).toContainText('Ghoul')
+  await press('Encounter options')
   await press('Delete encounter')
   await expect(page.getByText('Rogue’s turn')).toBeVisible()
   await expect(picker).toBeFocused()
+})
+
+test('the first fighter is on screen without scrolling', async ({ page }) => {
+  await page.goto('/')
+  await seatSam(page)
+  await addCombatant(page, 'Rogue', '18')
+  await samPlaysRogue(page)
+  await page.getByRole('button', { name: 'More options' }).click()
+  await page.getByRole('button', { name: 'New campaign' }).click()
+  await page.getByLabel('Campaign name').fill('Phandelver')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: /start/i }).click()
+  await page.evaluate('window.scrollTo(0, 0)')
+
+  await expect(page.getByText('Your turn')).toBeInViewport()
+  await expect(rows(page).first()).toBeInViewport({ ratio: 1 })
 })

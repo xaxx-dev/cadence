@@ -39,11 +39,26 @@ describe('players at the table', () => {
 
   it('links a combatant to a player, changes it, and unlinks it', () => {
     let state = setUp([player('a'), player('b')], [combatant('Lyra')])
-    state = tableReducer(state, { type: 'setPlayer', combatantId: 'Lyra', playerId: 'a' })
+    state = tableReducer(state, {
+      type: 'editCombatant',
+      id: 'Lyra',
+      changes: combatant('Lyra'),
+      playerId: 'a',
+    })
     expect(state.encounter.combatants[0].playerId).toBe('a')
-    state = tableReducer(state, { type: 'setPlayer', combatantId: 'Lyra', playerId: 'b' })
+    state = tableReducer(state, {
+      type: 'editCombatant',
+      id: 'Lyra',
+      changes: combatant('Lyra'),
+      playerId: 'b',
+    })
     expect(state.encounter.combatants[0].playerId).toBe('b')
-    state = tableReducer(state, { type: 'setPlayer', combatantId: 'Lyra', playerId: null })
+    state = tableReducer(state, {
+      type: 'editCombatant',
+      id: 'Lyra',
+      changes: combatant('Lyra'),
+      playerId: null,
+    })
     expect(state.encounter.combatants[0].playerId).toBeUndefined()
   })
 
