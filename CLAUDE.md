@@ -25,7 +25,7 @@ suite fails with "Vitest failed to find the runner". That error means the wrong 
   - `encounter.ts` – `tableReducer`: changes to one table (the fight and its players). Reducers must stay pure:
     randomness (dice rolls, ids) happens _before_ dispatch (see `createCombatants`, `rollFor`).
   - `history.ts` – `historyReducer`: wraps `appReducer` to add Undo for the encounter (not groups or campaigns). Memory
-    only, never saved, and cleared when another campaign opens.
+    only, never saved, and cleared when another campaign or encounter opens.
   - `types.ts` – `AppState`, `Combatant`, `Group`, ...
 - `src/state/` – `useAppState` hook + localStorage persistence. Users have real saved data: if you change the
   shape of `AppState`, bump the storage version in `storage.ts` and handle old data (never silently wipe it).

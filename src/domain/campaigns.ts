@@ -1,11 +1,16 @@
 /** Helpers for campaigns and their characters. The changes themselves are in app.ts. */
-import { createCombatants, type CreateOptions } from './encounter'
+import { createCombatants, emptyTable, type CreateOptions } from './encounter'
 import { norm } from './numbering'
-import type { AppState, Campaign, Character, Combatant, Table } from './types'
+import type { AppState, Campaign, CampaignEncounter, Character, Combatant, Table } from './types'
 
 /** The campaign on screen, or undefined for the quick fight. */
 export function openCampaign(state: AppState): Campaign | undefined {
   return state.campaigns.find((c) => c.id === state.openCampaignId)
+}
+
+/** The campaign's encounter that is on screen when the campaign is open. */
+export function openEncounter({ encounters, openEncounterId }: Campaign): CampaignEncounter {
+  return encounters.find((e) => e.id === openEncounterId) ?? encounters[0]
 }
 
 /** The characters who are not in the fight yet. Someone added by hand under the same name counts as them. */
@@ -24,10 +29,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** What is lost with a campaign, e.g. "2 characters, 1 player and its current fight". '' if it is empty. */
 export function describeDeletion({ characters, players, encounters }: Campaign): string {
+  const hasFight = encounters.some((e) => e.combatants.length > 0)
   const parts = [
     characters.length > 0 && plural(characters.length, 'character'),
     players.length > 0 && plural(players.length, 'player'),
-    encounters.some((e) => e.combatants.length > 0) && 'its current fight',
+    encounters.length > 1 ? plural(encounters.length, 'encounter') : hasFight && 'its current fight',
   ].filter((part) => part !== false)
   const last = parts.pop() ?? ''
   return parts.length > 0 ? `${parts.join(', ')} and ${last}` : last
@@ -36,6 +42,14 @@ export function describeDeletion({ characters, players, encounters }: Campaign):
 // ---------------------------------------------------------------------------
 // NOT pure (new ids, dice). Call these in components, then dispatch the result.
 // ---------------------------------------------------------------------------
+
+/** An empty encounter to prepare. */
+export function createEncounter(
+  name: string,
+  newId = () => crypto.randomUUID() as string,
+): CampaignEncounter {
+  return { ...emptyTable.encounter, id: newId(), name }
+}
 
 /** A new campaign that starts with what is on `table`. The PCs in its fight become the characters. */
 export function createCampaign(
@@ -51,13 +65,15 @@ export function createCampaign(
     characters.push(character)
     return { ...c, characterId: character.id }
   })
+  const first = { ...encounter, combatants, id: newId(), name: 'Encounter 1' }
   return {
     id: newId(),
     name,
     players,
     characters,
     turnStyle,
-    encounters: [{ ...encounter, combatants, id: newId(), name: 'Encounter 1' }],
+    encounters: [first],
+    openEncounterId: first.id,
   }
 }
 

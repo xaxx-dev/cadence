@@ -2,9 +2,9 @@
  * The state of the whole app: saved groups, campaigns and the quick fight. `appReducer` is pure, and every
  * change goes through it. Changes to a fight or its players are passed on to the open table (encounter.ts).
  */
-import { openCampaign } from './campaigns'
+import { openCampaign, openEncounter } from './campaigns'
 import { emptyTable, tableReducer, type Action } from './encounter'
-import type { AppState, Campaign, Character, Group, Table } from './types'
+import type { AppState, Campaign, CampaignEncounter, Character, Group, Table } from './types'
 
 export const initialState: AppState = {
   groups: [],
@@ -30,13 +30,25 @@ export type AppAction =
   /** Replaces the character with the same id. Like deleting, this leaves a copy in the fight as it is. */
   | { type: 'editCharacter'; campaignId: string; character: Character }
   | { type: 'deleteCharacter'; campaignId: string; id: string }
+  /** Add an encounter to the campaign and open it. */
+  | { type: 'addEncounter'; campaignId: string; encounter: CampaignEncounter }
+  | { type: 'openEncounter'; campaignId: string; id: string }
+  | { type: 'renameEncounter'; campaignId: string; id: string; name: string }
+  /** A campaign's last encounter can't be deleted. If it was open, the one before it opens. */
+  | { type: 'deleteEncounter'; campaignId: string; id: string }
 
 /** The table on screen: the open campaign's, or the quick fight. */
 export function openTable(state: AppState): Table {
   const campaign = openCampaign(state)
   if (!campaign) return state.quickFight
-  const { players, turnStyle, encounters } = campaign
-  return { players, turnStyle, encounter: encounters[0] }
+  const { players, turnStyle } = campaign
+  return { players, turnStyle, encounter: openEncounter(campaign) }
+}
+
+/** Which fight is on screen: a campaign's encounter id, or null for the quick fight. */
+export function openFightId(state: AppState): string | null {
+  const campaign = openCampaign(state)
+  return campaign ? openEncounter(campaign).id : null
 }
 
 export function withOpenTable(state: AppState, table: Table): AppState {
@@ -44,12 +56,12 @@ export function withOpenTable(state: AppState, table: Table): AppState {
   if (!campaign) return { ...state, quickFight: table }
   const { players, turnStyle, encounter } = table
   // Clearing the fight gives a blank encounter: it keeps its id and name.
-  const { id, name } = campaign.encounters[0]
+  const { id, name } = openEncounter(campaign)
   return updateCampaign(state, campaign.id, (c) => ({
     ...c,
     players,
     turnStyle,
-    encounters: [{ ...encounter, id, name }],
+    encounters: c.encounters.map((e) => (e.id === id ? { ...encounter, id, name } : e)),
   }))
 }
 
@@ -61,10 +73,32 @@ function updateCharacters(state: AppState, id: string, change: (list: Character[
   return updateCampaign(state, id, (c) => ({ ...c, characters: change(c.characters) }))
 }
 
-function unlinkPlayer(character: Character, playerId: string): Character {
-  if (character.playerId !== playerId) return character
-  const { playerId: _unlinked, ...rest } = character
-  return rest
+/** Unlinks a player who left from the campaign's characters, and from its fighters in every encounter. */
+function unlinkPlayer(campaign: Campaign, playerId: string): Campaign {
+  function unlink<T extends { playerId?: string }>(who: T): T {
+    if (who.playerId !== playerId) return who
+    const copy = { ...who }
+    delete copy.playerId
+    return copy
+  }
+  return {
+    ...campaign,
+    characters: campaign.characters.map(unlink),
+    encounters: campaign.encounters.map((e) => ({ ...e, combatants: e.combatants.map(unlink) })),
+  }
+}
+
+function deleteEncounter(campaign: Campaign, id: string): Campaign {
+  const { encounters } = campaign
+  const idx = encounters.findIndex((e) => e.id === id)
+  if (idx === -1 || encounters.length === 1) return campaign
+  const rest = encounters.filter((e) => e.id !== id)
+  const wasOpen = openEncounter(campaign).id === id
+  return {
+    ...campaign,
+    encounters: rest,
+    openEncounterId: wasOpen ? rest[Math.max(idx - 1, 0)].id : campaign.openEncounterId,
+  }
 }
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -115,15 +149,34 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'deleteCharacter':
       return updateCharacters(state, action.campaignId, (list) => list.filter((ch) => ch.id !== action.id))
 
+    case 'addEncounter':
+      return updateCampaign(state, action.campaignId, (c) => ({
+        ...c,
+        encounters: [...c.encounters, action.encounter],
+        openEncounterId: action.encounter.id,
+      }))
+
+    case 'openEncounter':
+      return updateCampaign(state, action.campaignId, (c) =>
+        c.encounters.some((e) => e.id === action.id) ? { ...c, openEncounterId: action.id } : c,
+      )
+
+    case 'renameEncounter':
+      return updateCampaign(state, action.campaignId, (c) => ({
+        ...c,
+        encounters: c.encounters.map((e) => (e.id === action.id ? { ...e, name: action.name } : e)),
+      }))
+
+    case 'deleteEncounter':
+      return updateCampaign(state, action.campaignId, (c) => deleteEncounter(c, action.id))
+
     default: {
       const table = openTable(state)
       const changed = tableReducer(table, action)
       if (changed === table) return state
       const next = withOpenTable(state, changed)
       if (action.type !== 'removePlayer' || state.openCampaignId === null) return next
-      return updateCharacters(next, state.openCampaignId, (list) =>
-        list.map((ch) => unlinkPlayer(ch, action.id)),
-      )
+      return updateCampaign(next, state.openCampaignId, (c) => unlinkPlayer(c, action.id))
     }
   }
 }

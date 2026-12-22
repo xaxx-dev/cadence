@@ -1,8 +1,14 @@
-import { useId, useRef, useState, type Dispatch, type FormEvent } from 'react'
+import { useRef, useState, type Dispatch } from 'react'
 import type { AppAction } from '../domain/app'
-import { createCharacterCombatants, describeDeletion, missingCharacters } from '../domain/campaigns'
+import {
+  createCharacterCombatants,
+  describeDeletion,
+  missingCharacters,
+  openEncounter,
+} from '../domain/campaigns'
 import type { Campaign, Character } from '../domain/types'
 import { CharacterForm } from './CharacterForm'
+import { NameForm } from './NameForm'
 
 interface Props {
   campaign: Campaign
@@ -12,9 +18,9 @@ interface Props {
 /** The open campaign: its characters, and renaming or deleting it. */
 export function CharactersPanel({ campaign, dispatch }: Props) {
   const { id: campaignId, characters, players, turnStyle } = campaign
-  const { combatants } = campaign.encounters[0]
+  const { id: encounterId, combatants } = openEncounter(campaign)
   const [adding, setAdding] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState({ text: '', encounterId })
   const newButton = useRef<HTMLButtonElement>(null)
 
   const rolls = turnStyle === 'initiative'
@@ -24,10 +30,10 @@ export function CharactersPanel({ campaign, dispatch }: Props) {
     const toAdd = wanted.filter((ch) => missing.includes(ch))
     if (toAdd.length === 0) {
       const who = wanted.length === 1 ? `${wanted[0].name} is` : 'Everyone is'
-      setNotice(`${who} already in the fight.`)
+      setNotice({ text: `${who} already in the fight.`, encounterId })
       return
     }
-    setNotice('')
+    setNotice({ text: '', encounterId })
     dispatch({ type: 'addCombatants', combatants: createCharacterCombatants(toAdd, { roll: rolls }) })
   }
 
@@ -55,7 +61,8 @@ export function CharactersPanel({ campaign, dispatch }: Props) {
         </>
       )}
       <p role="status" className="notice">
-        {notice}
+        {/* What it says is only true for the encounter it was about. */}
+        {notice.encounterId === encounterId ? notice.text : ''}
       </p>
 
       {adding && (
@@ -158,20 +165,11 @@ function CharacterItem({ character, campaign, inFight, onAdd, dispatch }: ItemPr
 
 function CampaignActions({ campaign, dispatch }: Props) {
   const [renaming, setRenaming] = useState(false)
-  const [name, setName] = useState(campaign.name)
   const renameButton = useRef<HTMLButtonElement>(null)
-  const id = useId()
 
   function closeRename() {
     setRenaming(false)
     renameButton.current?.focus()
-  }
-
-  function handleRename(e: FormEvent) {
-    e.preventDefault()
-    if (name.trim() === '') return
-    dispatch({ type: 'renameCampaign', id: campaign.id, name: name.trim() })
-    closeRename()
   }
 
   function handleDelete() {
@@ -189,10 +187,7 @@ function CampaignActions({ campaign, dispatch }: Props) {
           ref={renameButton}
           type="button"
           aria-expanded={renaming}
-          onClick={() => {
-            setName(campaign.name)
-            setRenaming(!renaming)
-          }}
+          onClick={() => setRenaming(!renaming)}
         >
           Rename campaign
         </button>
@@ -201,28 +196,14 @@ function CampaignActions({ campaign, dispatch }: Props) {
         </button>
       </div>
       {renaming && (
-        <form
-          className="form"
-          aria-label="Rename campaign"
-          onSubmit={handleRename}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') closeRename()
-          }}
-        >
-          <label htmlFor={`${id}-rename`}>New name</label>
-          <div className="form__row">
-            <input
-              id={`${id}-rename`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="off"
-              autoFocus
-            />
-            <button type="submit" className="primary" disabled={name.trim() === ''}>
-              Rename
-            </button>
-          </div>
-        </form>
+        <NameForm
+          title="Rename campaign"
+          label="New name"
+          initialName={campaign.name}
+          submitLabel="Rename"
+          onSave={(name) => dispatch({ type: 'renameCampaign', id: campaign.id, name })}
+          onClose={closeRename}
+        />
       )}
     </div>
   )

@@ -113,8 +113,10 @@ export interface Campaign {
   players: Player[]
   characters: Character[]
   turnStyle: TurnStyle
-  /** Always exactly one for now. A list, so that several can be prepared later (#27). */
-  encounters: [CampaignEncounter]
+  /** In the order they were made. Never empty. */
+  encounters: CampaignEncounter[]
+  /** The one on screen while the campaign is open. Use `openEncounter` to get it. */
+  openEncounterId: string
 }
 
 export interface AppState {

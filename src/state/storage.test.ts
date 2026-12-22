@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialState } from '../domain/app'
-import { createCampaign } from '../domain/campaigns'
+import { createCampaign, createEncounter } from '../domain/campaigns'
 import { emptyTable } from '../domain/encounter'
 import { planFormAdd } from '../domain/formAdd'
 import type { AppState, CombatantKind, Table } from '../domain/types'
@@ -278,12 +278,58 @@ describe('loading version 7 data', () => {
   })
 })
 
+describe('loading version 8 data', () => {
+  /** Exactly as version 8 of the app saved it: a campaign had one encounter, so none was marked as open. */
+  function saveV8() {
+    const encounter = {
+      combatants: [{ ...combatant('Ann', 'pc'), playerId: 'p1', characterId: 'c1' }],
+      activeId: 'id-Ann',
+      round: 3,
+      usedNumbers: [],
+      spotlight: [],
+    }
+    const campaign = {
+      id: 'camp',
+      name: 'Phandelver',
+      players: [{ id: 'p1', name: 'Sam', color: '#000' }],
+      characters: [{ id: 'c1', name: 'Ann', formula: '1d20', playerId: 'p1' }],
+      turnStyle: 'initiative',
+      encounters: [{ ...encounter, id: 'e1', name: 'Encounter 1' }],
+    }
+    const quickFight = {
+      encounter: { ...encounter, combatants: [combatant('Goblin 1')] },
+      players: [],
+      turnStyle: 'spotlight',
+    }
+    const state = { groups, quickFight, campaigns: [campaign], openCampaignId: 'camp' }
+    localStorage.setItem('cadence:v8', JSON.stringify({ version: 8, state }))
+    return state
+  }
+
+  it('keeps everything, with each campaign’s one encounter open', () => {
+    saveV1([combatant('Old')])
+    const saved = saveV8()
+    expect(loadState()).toEqual({
+      ...saved,
+      campaigns: [{ ...saved.campaigns[0], openEncounterId: 'e1' }],
+    })
+  })
+
+  it('does not touch the old data, and prefers newer data once saved', () => {
+    saveV8()
+    const old = localStorage.getItem('cadence:v8')
+    saveState({ ...loadState(), groups: [] })
+    expect(localStorage.getItem('cadence:v8')).toBe(old)
+    expect(loadState().groups).toEqual([])
+  })
+})
+
 it('gives version 1 data an empty table too', () => {
   saveV1([combatant('Goblin 2')])
   expect(loadState().quickFight.players).toEqual([])
 })
 
-it('loads back what it saved, including used numbers, players, links (also in groups), who is out, shared rolls, the spotlight and campaigns', () => {
+it('loads back what it saved, including used numbers, players, links (also in groups), who is out, shared rolls, the spotlight, campaigns and encounters', () => {
   const quickFight: Table = {
     encounter: {
       ...emptyTable.encounter,
@@ -294,7 +340,9 @@ it('loads back what it saved, including used numbers, players, links (also in gr
     players: [{ id: 'p1', name: 'Sam', color: '#6b9bff' }],
     turnStyle: 'spotlight',
   }
-  const campaign = createCampaign('Phandelver', quickFight)
+  const second = createEncounter('Crypt 2')
+  const created = createCampaign('Phandelver', quickFight)
+  const campaign = { ...created, encounters: [...created.encounters, second], openEncounterId: second.id }
   const state: AppState = {
     groups: [
       { id: 'g1', name: 'Party', members: [{ name: 'Ann', kind: 'pc', formula: '1d20', playerId: 'p1' }] },

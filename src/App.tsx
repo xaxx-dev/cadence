@@ -1,13 +1,14 @@
 import { AddCombatantForm } from './components/AddCombatantForm'
 import { CampaignBar } from './components/CampaignBar'
 import { CharactersPanel } from './components/CharactersPanel'
+import { EncounterBar } from './components/EncounterBar'
 import { GroupsPanel } from './components/GroupsPanel'
 import { InitiativeList } from './components/InitiativeList'
 import { PlayersPanel } from './components/PlayersPanel'
 import { SpotlightControls } from './components/SpotlightControls'
 import { TurnControls } from './components/TurnControls'
 import { TurnStyleSwitch } from './components/TurnStyleSwitch'
-import { openTable } from './domain/app'
+import { openFightId, openTable } from './domain/app'
 import { openCampaign } from './domain/campaigns'
 import { useAppState } from './state/useAppState'
 
@@ -40,6 +41,7 @@ export default function App() {
         </section>
         <section className="panel panel--tracker" aria-labelledby="tracker-heading">
           <h2 id="tracker-heading">{spotlight ? 'Spotlight' : 'Initiative'}</h2>
+          {campaign && <EncounterBar key={campaign.id} campaign={campaign} dispatch={dispatch} />}
           <TurnStyleSwitch turnStyle={turnStyle} dispatch={dispatch} />
           <Controls encounter={encounter} players={players} canUndo={canUndo} dispatch={dispatch} />
           <InitiativeList encounter={encounter} players={players} turnStyle={turnStyle} dispatch={dispatch} />
@@ -64,7 +66,9 @@ export default function App() {
           </section>
           <section className="panel" aria-labelledby="groups-heading">
             <h2 id="groups-heading">Groups</h2>
+            {/* The key clears its messages, such as "already here", when another fight opens. */}
             <GroupsPanel
+              key={openFightId(state) ?? 'quick-fight'}
               groups={groups}
               encounter={encounter}
               players={players}
