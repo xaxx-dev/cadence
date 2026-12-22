@@ -20,10 +20,12 @@ suite fails with "Vitest failed to find the runner". That error means the wrong 
 
 - `src/domain/` – pure TypeScript, no React, no I/O.
   - `dice.ts` – parses/rolls formulas like `1d20+3`. RNG is injectable for tests.
-  - `encounter.ts` – `appReducer`: **every** state change goes through it. The reducer must stay pure:
+  - `app.ts` – `appReducer`: **every** state change goes through it. Handles groups and campaigns, and passes the
+    rest on to the open table (the open campaign's, or the quick fight's). `campaigns.ts` has the helpers.
+  - `encounter.ts` – `tableReducer`: changes to one table (the fight and its players). Reducers must stay pure:
     randomness (dice rolls, ids) happens _before_ dispatch (see `createCombatants`, `rollFor`).
-  - `history.ts` – `historyReducer`: wraps `appReducer` to add Undo for the encounter (not groups). Memory only,
-    never saved.
+  - `history.ts` – `historyReducer`: wraps `appReducer` to add Undo for the encounter (not groups or campaigns). Memory
+    only, never saved, and cleared when another campaign opens.
   - `types.ts` – `AppState`, `Combatant`, `Group`, ...
 - `src/state/` – `useAppState` hook + localStorage persistence. Users have real saved data: if you change the
   shape of `AppState`, bump the storage version in `storage.ts` and handle old data (never silently wipe it).

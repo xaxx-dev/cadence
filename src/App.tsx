@@ -1,15 +1,22 @@
 import { AddCombatantForm } from './components/AddCombatantForm'
+import { CampaignBar } from './components/CampaignBar'
+import { CharactersPanel } from './components/CharactersPanel'
 import { GroupsPanel } from './components/GroupsPanel'
 import { InitiativeList } from './components/InitiativeList'
 import { PlayersPanel } from './components/PlayersPanel'
 import { SpotlightControls } from './components/SpotlightControls'
 import { TurnControls } from './components/TurnControls'
 import { TurnStyleSwitch } from './components/TurnStyleSwitch'
+import { openTable } from './domain/app'
+import { openCampaign } from './domain/campaigns'
 import { useAppState } from './state/useAppState'
 
 export default function App() {
   const { state, dispatch, canUndo } = useAppState()
-  const { encounter, groups, players, turnStyle } = state
+  const { groups, campaigns, openCampaignId } = state
+  const campaign = openCampaign(state)
+  const table = openTable(state)
+  const { encounter, players, turnStyle } = table
   const spotlight = turnStyle === 'spotlight'
   const Controls = spotlight ? SpotlightControls : TurnControls
 
@@ -18,6 +25,12 @@ export default function App() {
       <header className="app__header">
         <h1>Cadence</h1>
         <p className="tagline">Initiative tracker</p>
+        <CampaignBar
+          campaigns={campaigns}
+          openCampaignId={openCampaignId}
+          table={table}
+          dispatch={dispatch}
+        />
       </header>
 
       <main className="app__main">
@@ -33,6 +46,13 @@ export default function App() {
         </section>
 
         <aside className="sidebar">
+          {campaign && (
+            <section className="panel" aria-labelledby="characters-heading">
+              <h2 id="characters-heading">Characters</h2>
+              {/* The key gives each campaign its own panel, so a half-filled form can't move to another one. */}
+              <CharactersPanel key={campaign.id} campaign={campaign} dispatch={dispatch} />
+            </section>
+          )}
           <section className="panel" aria-labelledby="add-heading">
             <h2 id="add-heading">Add combatant</h2>
             <AddCombatantForm

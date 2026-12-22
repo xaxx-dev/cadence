@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeCombatant,
-  appReducer,
+  tableReducer,
   createCombatants,
   expandCount,
-  initialState,
+  emptyTable,
   insertByInitiative,
   sortByInitiative,
   type Action,
 } from './encounter'
-import type { AppState, Combatant, CombatantTemplate } from './types'
+import type { Table, Combatant, CombatantTemplate } from './types'
 
 function c(id: string, initiative: number | null): Combatant {
   return { id, name: id, kind: 'pc', formula: '1d20', initiative }
 }
 
-function stateWith(combatants: Combatant[], activeId: string | null = null, round = 1): AppState {
-  return { ...initialState, encounter: { ...initialState.encounter, combatants, activeId, round } }
+function stateWith(combatants: Combatant[], activeId: string | null = null, round = 1): Table {
+  return { ...emptyTable, encounter: { ...emptyTable.encounter, combatants, activeId, round } }
 }
 
-const ids = (s: AppState) => s.encounter.combatants.map((x) => x.id)
+const ids = (s: Table) => s.encounter.combatants.map((x) => x.id)
 
 describe('sorting', () => {
   it('sorts highest first with unrolled last, keeping tie order', () => {
@@ -39,7 +39,7 @@ describe('addCombatants', () => {
   it('renames existing combatants without changing anything else about them', () => {
     // Hand-arranged order (5 above 20), and it is the renamed one's turn.
     const before = stateWith([c('a', 5), { ...c('b', 20), rollDetail: '20' }, c('d', 3)], 'b', 2)
-    const s = appReducer(before, {
+    const s = tableReducer(before, {
       type: 'addCombatants',
       combatants: [c('x', 10)],
       renames: { b: 'Goblin 1' },
@@ -55,41 +55,43 @@ describe('turn order', () => {
   const three = [c('a', 20), c('b', 15), c('c', 10)]
 
   it('starts with the first combatant', () => {
-    const s = appReducer(stateWith(three), { type: 'next' })
+    const s = tableReducer(stateWith(three), { type: 'next' })
     expect(s.encounter.activeId).toBe('a')
     expect(s.encounter.round).toBe(1)
   })
 
   it('goes top to bottom and wraps into the next round', () => {
     let s = stateWith(three, 'b')
-    s = appReducer(s, { type: 'next' })
+    s = tableReducer(s, { type: 'next' })
     expect(s.encounter.activeId).toBe('c')
-    s = appReducer(s, { type: 'next' })
+    s = tableReducer(s, { type: 'next' })
     expect(s.encounter.activeId).toBe('a')
     expect(s.encounter.round).toBe(2)
   })
 
   it('prev wraps back to the previous round but never before round 1', () => {
     let s = stateWith(three, 'a', 2)
-    s = appReducer(s, { type: 'prev' })
+    s = tableReducer(s, { type: 'prev' })
     expect(s.encounter).toMatchObject({ activeId: 'c', round: 1 })
-    s = appReducer(stateWith(three, 'a', 1), { type: 'prev' })
+    s = tableReducer(stateWith(three, 'a', 1), { type: 'prev' })
     expect(s.encounter).toMatchObject({ activeId: 'a', round: 1 })
   })
 
   it('does nothing on an empty list', () => {
     const s = stateWith([])
-    expect(appReducer(s, { type: 'next' })).toBe(s)
+    expect(tableReducer(s, { type: 'next' })).toBe(s)
   })
 
   it('removing the active combatant passes the turn to the next one', () => {
-    expect(appReducer(stateWith(three, 'b'), { type: 'remove', id: 'b' }).encounter.activeId).toBe('c')
-    expect(appReducer(stateWith(three, 'c'), { type: 'remove', id: 'c' }).encounter.activeId).toBe('a')
-    expect(appReducer(stateWith([c('a', 1)], 'a'), { type: 'remove', id: 'a' }).encounter.activeId).toBeNull()
+    expect(tableReducer(stateWith(three, 'b'), { type: 'remove', id: 'b' }).encounter.activeId).toBe('c')
+    expect(tableReducer(stateWith(three, 'c'), { type: 'remove', id: 'c' }).encounter.activeId).toBe('a')
+    expect(
+      tableReducer(stateWith([c('a', 1)], 'a'), { type: 'remove', id: 'a' }).encounter.activeId,
+    ).toBeNull()
   })
 
   it('moving a row (drag and drop) keeps the active combatant', () => {
-    const s = appReducer(stateWith(three, 'b'), { type: 'move', id: 'c', overId: 'a' })
+    const s = tableReducer(stateWith(three, 'b'), { type: 'move', id: 'c', overId: 'a' })
     expect(ids(s)).toEqual(['c', 'a', 'b'])
     expect(s.encounter.activeId).toBe('b')
   })
@@ -97,7 +99,7 @@ describe('turn order', () => {
 
 describe('rolling', () => {
   it('roll all sorts and restarts at round 1', () => {
-    const s = appReducer(stateWith([c('a', 1), c('b', 2)], 'b', 4), {
+    const s = tableReducer(stateWith([c('a', 1), c('b', 2)], 'b', 4), {
       type: 'applyRolls',
       rolls: { a: { total: 18, detail: '' }, b: { total: 3, detail: '' } },
       startCombat: true,
@@ -123,27 +125,6 @@ describe('rolling', () => {
   })
 })
 
-describe('groups', () => {
-  it('saves and deletes groups', () => {
-    const group = { id: 'g1', name: 'Party', members: [] }
-    let s = appReducer(initialState, { type: 'saveGroup', group })
-    expect(s.groups).toEqual([group])
-    s = appReducer(s, { type: 'deleteGroup', id: 'g1' })
-    expect(s.groups).toEqual([])
-  })
-
-  it('imports groups by appending them, and ignores an empty import', () => {
-    const existing = { id: 'g1', name: 'Party', members: [] }
-    const imported = { id: 'g2', name: 'Goblins', members: [] }
-    const s = appReducer(
-      { ...initialState, groups: [existing] },
-      { type: 'importGroups', groups: [imported] },
-    )
-    expect(s.groups).toEqual([existing, imported])
-    expect(appReducer(s, { type: 'importGroups', groups: [] })).toBe(s)
-  })
-})
-
 describe('editCombatant', () => {
   const monster = (id: string, name: string, initiative: number): Combatant => ({
     ...c(id, initiative),
@@ -158,7 +139,7 @@ describe('editCombatant', () => {
     { type: 'next' },
     { type: 'next' },
     { type: 'next' },
-  ].reduce((s, action) => appReducer(s, action as Action), initialState)
+  ].reduce((s, action) => tableReducer(s, action as Action), emptyTable)
 
   const edit = (id: string, changes: Partial<CombatantTemplate>): Action => {
     const { name, kind, formula } = fight.encounter.combatants.find((x) => x.id === id)!
@@ -166,7 +147,7 @@ describe('editCombatant', () => {
   }
 
   it('changes name, type and formula but not initiative, place or turn', () => {
-    const s = appReducer(fight, edit('g2', { name: 'Klarg', kind: 'npc', formula: '1d20+9' }))
+    const s = tableReducer(fight, edit('g2', { name: 'Klarg', kind: 'npc', formula: '1d20+9' }))
     expect(s.encounter).toMatchObject({ activeId: 'g2', round: 2 })
     expect(s.encounter.combatants).toEqual([
       fight.encounter.combatants[0],
@@ -175,22 +156,22 @@ describe('editCombatant', () => {
   })
 
   it('keeps the player link', () => {
-    const linked = appReducer(fight, { type: 'setPlayer', combatantId: 'g1', playerId: 'p1' })
-    const s = appReducer(linked, edit('g1', { name: 'Lyra' }))
+    const linked = tableReducer(fight, { type: 'setPlayer', combatantId: 'g1', playerId: 'p1' })
+    const s = tableReducer(linked, edit('g1', { name: 'Lyra' }))
     expect(s.encounter.combatants[0].playerId).toBe('p1')
   })
 
   it('remembers the new monster number, and the old one stays used', () => {
-    const s = appReducer(fight, edit('g2', { name: 'Goblin 3' }))
+    const s = tableReducer(fight, edit('g2', { name: 'Goblin 3' }))
     expect(s.encounter.usedNumbers).toEqual([{ base: 'goblin', upTo: 3, beyond: [] }])
   })
 
   it('starts remembering numbers when something becomes a monster', () => {
-    const pc = appReducer(initialState, {
+    const pc = tableReducer(emptyTable, {
       type: 'addCombatants',
       combatants: [{ ...c('o', 5), name: 'Orc 1' }],
     })
-    const s = appReducer(pc, {
+    const s = tableReducer(pc, {
       type: 'editCombatant',
       id: 'o',
       changes: { name: 'Orc 1', kind: 'monster', formula: '1d20' },
@@ -199,14 +180,14 @@ describe('editCombatant', () => {
   })
 
   it('forgets used numbers when no monster is left', () => {
-    const one = appReducer(fight, edit('g1', { kind: 'npc' }))
+    const one = tableReducer(fight, edit('g1', { kind: 'npc' }))
     expect(one.encounter.usedNumbers).not.toEqual([])
-    expect(appReducer(one, edit('g2', { kind: 'npc' })).encounter.usedNumbers).toEqual([])
+    expect(tableReducer(one, edit('g2', { kind: 'npc' })).encounter.usedNumbers).toEqual([])
   })
 
   it('does nothing when nothing changed or the combatant is gone', () => {
-    expect(appReducer(fight, edit('g1', {}))).toBe(fight)
-    expect(appReducer(fight, { ...edit('g1', { name: 'X' }), id: 'gone' } as Action)).toBe(fight)
+    expect(tableReducer(fight, edit('g1', {}))).toBe(fight)
+    expect(tableReducer(fight, { ...edit('g1', { name: 'X' }), id: 'gone' } as Action)).toBe(fight)
   })
 })
 
@@ -215,12 +196,12 @@ describe('out of the fight', () => {
   const back = (id: string): Action => ({ type: 'setOut', id, out: false })
   const next: Action = { type: 'next' }
   const prev: Action = { type: 'prev' }
-  const run = (s: AppState, ...actions: Action[]) => actions.reduce(appReducer, s)
-  const turn = (s: AppState) => [s.encounter.activeId, s.encounter.round]
+  const run = (s: Table, ...actions: Action[]) => actions.reduce(tableReducer, s)
+  const turn = (s: Table) => [s.encounter.activeId, s.encounter.round]
 
   /** a (20), b (15), c (10), started: a's turn in round 1. */
   const fight = run(
-    initialState,
+    emptyTable,
     { type: 'addCombatants', combatants: [c('a', 20), c('b', 15), c('c', 10)] },
     next,
   )
@@ -263,7 +244,7 @@ describe('out of the fight', () => {
   })
 
   it('starts with the first one that is in', () => {
-    const notStarted = run(initialState, { type: 'addCombatants', combatants: [c('a', 20), c('b', 15)] })
+    const notStarted = run(emptyTable, { type: 'addCombatants', combatants: [c('a', 20), c('b', 15)] })
     expect(turn(run(notStarted, out('a')))).toEqual([null, 1])
     expect(turn(run(notStarted, out('a'), next))).toEqual(['b', 1])
   })

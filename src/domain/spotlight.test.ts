@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { appReducer, initialState, type Action } from './encounter'
+import { initialState, openTable } from './app'
+import { tableReducer, emptyTable, type Action } from './encounter'
 import { historyReducer, startHistory } from './history'
 import { dueIds, GM, spotlightHolder, turnsTaken, wentLastId } from './spotlight'
-import type { AppState, Combatant } from './types'
+import type { Table, Combatant } from './types'
 
 function c(id: string, kind: Combatant['kind'] = 'pc'): Combatant {
   return { id, name: id, kind, formula: '1d20', initiative: null }
 }
 const give = (to: string): Action => ({ type: 'giveSpotlight', to })
-const run = (start: AppState, ...actions: Action[]) => actions.reduce(appReducer, start)
+const run = (start: Table, ...actions: Action[]) => actions.reduce(tableReducer, start)
 
 /** Three characters added while in spotlight mode, nobody has gone yet. */
 const scene = run(
-  initialState,
+  emptyTable,
   { type: 'setTurnStyle', turnStyle: 'spotlight' },
   { type: 'addCombatants', combatants: [c('ann'), c('bob'), c('cy')] },
 )
@@ -75,7 +76,7 @@ describe('spotlight', () => {
 
   it('leaves an initiative fight where it was', () => {
     const fight = run(
-      initialState,
+      emptyTable,
       { type: 'addCombatants', combatants: [c('ann'), c('bob')] },
       { type: 'next' },
       { type: 'next' },
@@ -96,7 +97,7 @@ describe('spotlight', () => {
   it('stays in spotlight mode after Clear, with the turns gone', () => {
     const s = run(scene, give('ann'), { type: 'clear' })
     expect(s.turnStyle).toBe('spotlight')
-    expect(s.encounter).toEqual(initialState.encounter)
+    expect(s.encounter).toEqual(emptyTable.encounter)
   })
 
   it('can be undone turn by turn, without undoing the mode', () => {
@@ -106,11 +107,11 @@ describe('spotlight', () => {
     h = historyReducer(h, give('ann'))
     h = historyReducer(h, give('bob'))
     h = historyReducer(h, { type: 'undo' })
-    expect(spotlightHolder(h.state.encounter)).toMatchObject({ id: 'ann' })
+    expect(spotlightHolder(openTable(h.state).encounter)).toMatchObject({ id: 'ann' })
     h = historyReducer(h, { type: 'undo' })
-    expect(spotlightHolder(h.state.encounter)).toBeUndefined()
-    expect(h.state.encounter.combatants).toHaveLength(2)
-    expect(h.state.turnStyle).toBe('spotlight')
+    expect(spotlightHolder(openTable(h.state).encounter)).toBeUndefined()
+    expect(openTable(h.state).encounter.combatants).toHaveLength(2)
+    expect(openTable(h.state).turnStyle).toBe('spotlight')
   })
 })
 

@@ -2,15 +2,16 @@
  * Saves/loads app state to the browser's localStorage.
  * Data lives only in this browser on this device.
  */
-import { initialState } from '../domain/encounter'
+import { initialState } from '../domain/app'
 import { recordMonsters } from '../domain/numbering'
-import type { AppState, Encounter } from '../domain/types'
+import type { AppState, Encounter, Group, Table } from '../domain/types'
 
-export const STORAGE_KEY = 'cadence:v7'
+export const STORAGE_KEY = 'cadence:v8'
 /**
  * Older versions' keys: only read, never changed, so if a newer version ever has to be rolled back,
  * that data is still there.
  */
+const V7_KEY = 'cadence:v7'
 const V6_KEY = 'cadence:v6'
 const V5_KEY = 'cadence:v5'
 const V4_KEY = 'cadence:v4'
@@ -19,12 +20,20 @@ const V2_KEY = 'cadence:v2'
 const V1_KEY = 'cadence:v1'
 
 interface Stored {
-  version: 7
+  version: 8
   state: AppState
 }
 
+/** Version 7 had no campaigns, only one table: see `addCampaigns`. */
+type StateV7 = Table & { groups: Group[] }
+
+interface StoredV7 {
+  version: 7
+  state: StateV7
+}
+
 /** Up to version 6 there was no spotlight mode: see `addSpotlight`. */
-type StateV6 = Omit<AppState, 'encounter' | 'turnStyle'> & { encounter: Omit<Encounter, 'spotlight'> }
+type StateV6 = Omit<StateV7, 'encounter' | 'turnStyle'> & { encounter: Omit<Encounter, 'spotlight'> }
 
 interface StoredV6 {
   version: 6
@@ -61,11 +70,35 @@ interface StoredV1 {
   state: Omit<StateV6, 'encounter' | 'players'> & { encounter: Omit<StateV6['encounter'], 'usedNumbers'> }
 }
 
-type AnyStored = Stored | StoredV6 | StoredV5 | StoredV4 | StoredV3 | StoredV2 | StoredV1
+type AnyOldStored = StoredV7 | StoredV6 | StoredV5 | StoredV4 | StoredV3 | StoredV2 | StoredV1
 
-function looksValid(value: unknown): value is AnyStored {
+function isTable(value: unknown): value is Table {
+  const t = value as Partial<Table> | null | undefined
+  return (
+    Array.isArray(t?.players) &&
+    Array.isArray(t.encounter?.combatants) &&
+    Array.isArray(t.encounter.usedNumbers) &&
+    Array.isArray(t.encounter.spotlight) &&
+    (t.turnStyle === 'initiative' || t.turnStyle === 'spotlight')
+  )
+}
+
+function looksCurrent(value: unknown): value is Stored {
+  const v = value as Partial<Stored> | null
+  return (
+    v?.version === 8 &&
+    Array.isArray(v.state?.groups) &&
+    isTable(v.state.quickFight) &&
+    Array.isArray(v.state.campaigns) &&
+    v.state.campaigns.every(
+      (c) => Array.isArray(c?.characters) && isTable({ ...c, encounter: c.encounters?.[0] }),
+    )
+  )
+}
+
+function looksOld(value: unknown): value is AnyOldStored {
   if (typeof value !== 'object' || value === null) return false
-  const v = value as Partial<Stored>
+  const v = value as Partial<StoredV7>
   const version = (value as { version?: unknown }).version
   const hasUsedNumbers = Array.isArray(v.state?.encounter?.usedNumbers)
   const hasSpotlight =
@@ -101,14 +134,27 @@ function migrateV1({ state }: StoredV1): Omit<StateV6, 'players'> {
 }
 
 /** Older data goes on in initiative mode, as before. */
-function addSpotlight(state: StateV6): AppState {
+function addSpotlight(state: StateV6): StateV7 {
   return { ...state, encounter: { ...state.encounter, spotlight: [] }, turnStyle: 'initiative' }
+}
+
+function migrate(old: AnyOldStored): StateV7 {
+  if (old.version === 1) return addSpotlight({ ...migrateV1(old), players: [] })
+  if (old.version === 2) return addSpotlight({ ...old.state, players: [] })
+  if (old.version === 7) return old.state
+  return addSpotlight(old.state)
+}
+
+/** The one table there was becomes the quick fight. */
+function addCampaigns({ groups, encounter, players, turnStyle }: StateV7): AppState {
+  return { ...initialState, groups, quickFight: { encounter, players, turnStyle } }
 }
 
 export function loadState(): AppState {
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(V7_KEY) ??
       localStorage.getItem(V6_KEY) ??
       localStorage.getItem(V5_KEY) ??
       localStorage.getItem(V4_KEY) ??
@@ -117,11 +163,8 @@ export function loadState(): AppState {
       localStorage.getItem(V1_KEY)
     if (!raw) return initialState
     const parsed: unknown = JSON.parse(raw)
-    if (!looksValid(parsed)) return initialState
-    if (parsed.version === 1) return addSpotlight({ ...migrateV1(parsed), players: [] })
-    if (parsed.version === 2) return addSpotlight({ ...parsed.state, players: [] })
-    if (parsed.version === 7) return parsed.state
-    return addSpotlight(parsed.state)
+    if (looksCurrent(parsed)) return parsed.state
+    return looksOld(parsed) ? addCampaigns(migrate(parsed)) : initialState
   } catch {
     // Storage blocked (private mode) or corrupted JSON: start fresh.
     return initialState
@@ -130,7 +173,7 @@ export function loadState(): AppState {
 
 export function saveState(state: AppState): void {
   try {
-    const stored: Stored = { version: 7, state }
+    const stored: Stored = { version: 8, state }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // Storage full or blocked: the app still works, it just won't remember.

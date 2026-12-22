@@ -148,5 +148,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
       .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nope') })
     await expect(page.getByRole('alert').filter({ hasText: 'Import failed' })).toBeVisible()
     await expectReadable('import error')
+
+    // A campaign that takes over this table, with its forms open.
+    await page.getByRole('button', { name: 'New campaign' }).click()
+    await page.getByLabel('Campaign name').fill('Phandelver')
+    await expectReadable('new campaign form')
+    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: 'Edit character Hero 1' }).click()
+    await page.getByRole('form', { name: 'Edit character Hero 1' }).getByLabel('Initiative roll').fill('zzz')
+    await page.getByRole('button', { name: 'New character' }).click()
+    await page.getByRole('button', { name: 'Rename campaign' }).click()
+    await page.getByRole('button', { name: '+ Add all & roll' }).click()
+    await expect(page.getByText('Everyone is already in the fight.')).toBeVisible()
+    await expectReadable('campaign open')
   })
 }

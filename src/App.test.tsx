@@ -790,3 +790,204 @@ describe('spotlight mode', () => {
     expect(rowNames()).toEqual(['Rogue', 'Wizard', 'Goblin'])
   })
 })
+
+describe('campaigns', () => {
+  type User = ReturnType<typeof userEvent.setup>
+
+  const picker = () => screen.getByLabelText('Campaign')
+  const characters = () => within(screen.getByRole('region', { name: 'Characters' }))
+  const button = (name: string) => screen.getByRole('button', { name })
+
+  async function createCampaign(user: User, name: string) {
+    await user.click(button('New campaign'))
+    await user.type(screen.getByLabelText('Campaign name'), name)
+    await user.click(button('Create campaign'))
+  }
+
+  async function addCharacter(user: User, name: string, formula: string, player?: string) {
+    if (!screen.queryByRole('form', { name: 'New character' })) await user.click(button('New character'))
+    const form = within(screen.getByRole('form', { name: 'New character' }))
+    await user.type(form.getByLabelText('Character name'), name)
+    await user.clear(form.getByLabelText('Initiative roll'))
+    await user.type(form.getByLabelText('Initiative roll'), formula)
+    if (player) await user.selectOptions(form.getByLabelText('Played by'), player)
+    await user.click(form.getByRole('button', { name: 'Add character' }))
+  }
+
+  async function seat(user: User, name: string) {
+    await user.type(screen.getByPlaceholderText('First name'), name)
+    await user.click(button('Seat'))
+  }
+
+  it('opens on a quick fight, with nothing extra to click', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(picker()).toHaveDisplayValue('Quick fight')
+    expect(screen.queryByRole('region', { name: 'Characters' })).not.toBeInTheDocument()
+    await addCombatant(user, 'Alice', '5')
+    expect(rowNames()).toEqual(['Alice'])
+  })
+
+  it('sets up characters once and adds them to a fight in one step, also after a reload', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<App />)
+    await createCampaign(user, 'Phandelver')
+    await seat(user, 'Sam')
+    await addCharacter(user, 'Lyra', '12', 'Sam')
+    await addCharacter(user, 'Thorin', '15')
+
+    unmount()
+    render(<App />)
+    expect(picker()).toHaveDisplayValue('Phandelver')
+    await user.click(button('+ Add all & roll'))
+    expect(rowNames()).toEqual(['Thorin', 'Lyra'])
+    expect(screen.getByLabelText('Played by, for Lyra')).toHaveDisplayValue('Sam')
+
+    await user.click(button('+ Add all & roll'))
+    expect(screen.getByText('Everyone is already in the fight.')).toBeInTheDocument()
+    expect(rowNames()).toHaveLength(2)
+  })
+
+  it('adds one character, when someone is absent', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await createCampaign(user, 'Phandelver')
+    await addCharacter(user, 'Lyra', '12')
+    await addCharacter(user, 'Thorin', '15')
+    await user.click(button('Add Lyra to the fight'))
+    expect(rowNames()).toEqual(['Lyra'])
+    await user.click(button('Add Lyra to the fight'))
+    expect(screen.getByText('Lyra is already in the fight.')).toBeInTheDocument()
+  })
+
+  it('moves the current players and fight into a new campaign when asked', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await seat(user, 'Sam')
+    await addCombatant(user, 'Lyra', '12')
+    await user.selectOptions(screen.getByLabelText('Played by, for Lyra'), 'Sam')
+    await user.click(button('Start ▶'))
+    await createCampaign(user, 'Phandelver')
+
+    expect(screen.getByText('Lyra’s turn')).toBeInTheDocument()
+    expect(characters().getByText('Sam · 12 · in the fight')).toBeInTheDocument()
+    await user.selectOptions(picker(), 'Quick fight')
+    expect(screen.queryAllByTestId('combatant-row')).toHaveLength(0)
+    expect(screen.queryByText('Sam')).not.toBeInTheDocument()
+  })
+
+  it('switches between fights, tables and modes without losing any', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await seat(user, 'Sam')
+    await addCombatant(user, 'Alice', '5')
+    await user.click(button('New campaign'))
+    await user.type(screen.getByLabelText('Campaign name'), 'Daggerheart')
+    await user.click(screen.getByLabelText('Move the current players and fight into it'))
+    await user.click(button('Create campaign'))
+    expect(screen.queryAllByTestId('combatant-row')).toHaveLength(0)
+
+    await addCombatant(user, 'Bob', '7')
+    await user.click(button('Spotlight'))
+    await user.selectOptions(picker(), 'Quick fight')
+    expect(rowNames()).toEqual(['Alice'])
+    expect(screen.getByText('Sam', { selector: '.seat__name' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Initiative' })).toBeInTheDocument()
+    expect(button('↶ Undo')).toBeDisabled()
+
+    await user.selectOptions(picker(), 'Daggerheart')
+    expect(rowNames()).toEqual(['Bob'])
+    expect(screen.getByRole('heading', { name: 'Spotlight' })).toBeInTheDocument()
+  })
+
+  it('shares saved groups between campaigns', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await addCombatant(user, 'Goblin', '5')
+    await user.type(screen.getByLabelText('Save current list as a group'), 'Pack')
+    await user.click(button('Save'))
+    await createCampaign(user, 'One')
+    await createCampaign(user, 'Two')
+    await user.click(button('Add group Pack'))
+    expect(rowNames()).toEqual(['Goblin'])
+  })
+
+  it('renames a campaign, and deletes it only after asking', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<App />)
+    await addCombatant(user, 'Alice', '5')
+    await user.click(button('New campaign'))
+    await user.type(screen.getByLabelText('Campaign name'), 'Phandalin')
+    await user.click(screen.getByLabelText('Move the current players and fight into it'))
+    await user.click(button('Create campaign'))
+    await addCharacter(user, 'Lyra', '12')
+    await user.click(button('+ Add all & roll'))
+
+    await user.click(button('Rename campaign'))
+    await user.clear(screen.getByLabelText('New name'))
+    await user.type(screen.getByLabelText('New name'), 'Phandelver{Enter}')
+    expect(picker()).toHaveDisplayValue('Phandelver')
+    expect(button('Rename campaign')).toHaveFocus()
+
+    await user.click(button('Delete campaign'))
+    expect(confirm).toHaveBeenLastCalledWith(
+      'Delete campaign "Phandelver"? This also deletes 1 character and its current fight. This can\'t be undone.',
+    )
+    expect(rowNames()).toEqual(['Lyra'])
+
+    confirm.mockReturnValue(true)
+    await user.click(button('Delete campaign'))
+    expect(picker()).toHaveDisplayValue('Quick fight')
+    expect(rowNames()).toEqual(['Alice'])
+    expect(screen.queryByRole('option', { name: 'Phandelver' })).not.toBeInTheDocument()
+  })
+
+  it('edits and deletes a character, leaving the fight as it is', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+    await createCampaign(user, 'Phandelver')
+    await addCharacter(user, 'Lira', '12')
+    await user.click(button('Done'))
+    await user.click(button('+ Add all & roll'))
+
+    await user.click(button('Edit character Lira'))
+    const form = within(screen.getByRole('form', { name: 'Edit character Lira' }))
+    await user.clear(form.getByLabelText('Initiative roll'))
+    await user.type(form.getByLabelText('Initiative roll'), 'zzz')
+    expect(form.getByRole('button', { name: 'Save character' })).toBeDisabled()
+    await user.clear(form.getByLabelText('Initiative roll'))
+    await user.type(form.getByLabelText('Initiative roll'), '14')
+    await user.clear(form.getByLabelText('Character name'))
+    await user.type(form.getByLabelText('Character name'), 'Lyra{Enter}')
+    expect(characters().getByText('Unassigned · 14 · in the fight')).toBeInTheDocument()
+    expect(button('Edit character Lyra')).toHaveFocus()
+    expect(rowNames()).toEqual(['Lira'])
+
+    await user.click(button('Delete character Lyra'))
+    expect(characters().getByText(/No characters yet/)).toBeInTheDocument()
+    expect(rowNames()).toEqual(['Lira'])
+  })
+
+  it('hides initiative from characters in spotlight mode', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await createCampaign(user, 'Daggerheart')
+    await addCharacter(user, 'Lyra', '12')
+    await user.click(button('Spotlight'))
+    const form = within(screen.getByRole('form', { name: 'New character' }))
+    expect(form.queryByLabelText('Initiative roll')).not.toBeInTheDocument()
+    await user.click(button('+ Add all'))
+    expect(rowNames()).toEqual(['Lyra'])
+  })
+
+  it('Escape cancels a new campaign and returns the focus', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(button('New campaign'))
+    await user.keyboard('Half{Escape}')
+    expect(screen.queryByLabelText('Campaign name')).not.toBeInTheDocument()
+    expect(button('New campaign')).toHaveFocus()
+  })
+})

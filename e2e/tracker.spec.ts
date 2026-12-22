@@ -217,3 +217,81 @@ test('spotlight mode: pass turns around, then go back to initiative', async ({ p
   await expect(page.getByText('Rogue’s turn')).toBeVisible()
   await expect(page.getByLabel('Initiative for Wizard')).toHaveValue('7')
 })
+
+test('campaign with its own characters, by touch or mouse', async ({ page, hasTouch }) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  const press = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true })
+    await (hasTouch ? button.tap() : button.click())
+  }
+  await page.goto('/')
+  await addCombatant(page, 'Bandit', '3')
+
+  await press('New campaign')
+  await page.getByLabel('Campaign name').fill('A campaign with quite a long name, as people do')
+  await page.getByLabel('Move the current players and fight into it').uncheck()
+  await press('Create campaign')
+  await expect(rows(page)).toHaveCount(0)
+
+  await page.getByLabel('Add players, starting on your left').fill('Sam')
+  await press('Seat')
+  await press('New character')
+  const form = page.getByRole('form', { name: 'New character' })
+  for (const [name, roll] of [
+    ['Lyra', '12'],
+    ['Thorin', '15'],
+  ]) {
+    await form.getByLabel('Character name').fill(name)
+    await form.getByLabel('Initiative roll').fill(roll)
+    await form.getByLabel('Played by').selectOption('Sam')
+    await press('Add character')
+  }
+  await press('Edit character Lyra')
+  await press('Rename campaign')
+
+  // Everything open at once must still fit, also on a small phone.
+  const size = page.viewportSize()!
+  for (const width of [size.width, 360]) {
+    await page.setViewportSize({ width, height: size.height })
+    const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
+    expect(overflow).toBeLessThanOrEqual(0)
+  }
+  await page.setViewportSize(size)
+
+  await press('+ Add all & roll')
+  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).first()).toContainText('Thorin')
+  await page.reload()
+  await expect(rows(page)).toHaveCount(2)
+
+  await press('Delete campaign')
+  await expect(page.getByLabel('Campaign', { exact: true })).toHaveValue('')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).first()).toContainText('Bandit')
+})
+
+test('campaign with only the keyboard, taking over the quick fight', async ({ page }) => {
+  await page.goto('/')
+  await addCombatant(page, 'Rogue', '18')
+  await page.getByRole('button', { name: /start/i }).click()
+
+  await page.getByRole('button', { name: 'New campaign' }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Phandelver')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'New campaign' })).toBeFocused()
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+
+  await page.getByRole('button', { name: 'New character' }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Wizard')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Character name')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'New character' })).toBeFocused()
+
+  await page.getByRole('button', { name: 'Add Wizard to the fight' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(rows(page)).toHaveCount(2)
+  await expect(page.getByText('Rogue’s turn')).toBeVisible()
+})
