@@ -104,11 +104,6 @@ h2 {
   align-items: start;
 }
 
-.sidebar {
-  display: grid;
-  gap: 16px;
-}
-
 @media (max-width: 800px) {
   .app__main {
     grid-template-columns: minmax(0, 1fr);
@@ -129,6 +124,34 @@ h2 {
   letter-spacing: 0.08em;
   color: var(--text-muted);
   margin-bottom: 12px;
+}
+
+/* ---- Sidebar tabs ---- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs > button {
+  flex: 1 1 auto;
+  padding: 8px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.tabs > button:hover {
+  background: var(--surface-2);
+}
+
+.tabs > button[aria-selected='true'] {
+  border-bottom-color: var(--accent-ink);
+  color: var(--accent-ink);
 }
 
 .empty {
@@ -209,9 +232,14 @@ input[aria-invalid='true'] {
 }
 
 /* ---- Turn controls ---- */
-.turn-controls {
+.turn-controls,
+.turn-bar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the screen, however long a name is */
   gap: 10px;
+}
+
+.turn-controls {
   margin-bottom: 16px;
 }
 
@@ -250,6 +278,51 @@ input[aria-invalid='true'] {
 
 .button-row--secondary > button {
   flex: 0 1 auto;
+}
+
+/*
+ * On a phone, whose turn it is and the turn buttons stay at the bottom of the screen, within reach of a thumb.
+ * Long names are cut short, so the bar never has more than two lines of text.
+ */
+@media (max-width: 520px) {
+  :root {
+    /* Two lines of text, the buttons and the space around them. Text can be enlarged, so it counts in rem. */
+    --turn-bar-height: calc(4.5rem + 60px);
+    scroll-padding-bottom: var(--turn-bar-height); /* a focused field is not behind the bar */
+  }
+
+  .app {
+    padding-bottom: calc(var(--turn-bar-height) + 16px);
+  }
+
+  .turn-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2; /* above a row being dragged */
+    gap: 6px;
+    padding: 8px 16px 10px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 10px rgb(0 0 0 / 0.12);
+  }
+
+  .turn-bar .status {
+    gap: 0 12px;
+  }
+
+  .turn-bar .status > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Leaves room for the round before it, so those two always share a line. */
+  .turn-bar .status__turn {
+    flex: 1 1 calc(100% - 6rem);
+    font-size: 1.1rem;
+  }
 }
 
 /* ---- Initiative or spotlight ---- */

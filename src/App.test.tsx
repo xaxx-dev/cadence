@@ -3,8 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 
+/** The sidebar shows one tab at a time: Characters (in a campaign), Add and Groups. */
+const openTab = (user: User, name: string) => user.click(screen.getByRole('tab', { name }))
+
 /** Adds a combatant through the form. A plain number formula makes the roll predictable. */
 async function addCombatant(user: ReturnType<typeof userEvent.setup>, name: string, formula: string) {
+  await openTab(user, 'Add combatant')
   await user.type(screen.getByLabelText('Name'), name)
   const formulaInput = screen.getByLabelText('Initiative roll')
   await user.clear(formulaInput)
@@ -13,6 +17,17 @@ async function addCombatant(user: ReturnType<typeof userEvent.setup>, name: stri
 }
 
 type User = ReturnType<typeof userEvent.setup>
+
+async function saveGroup(user: User, name: string) {
+  await openTab(user, 'Groups')
+  await user.type(screen.getByLabelText('Save current list as a group'), name)
+  await press(user, 'Save')
+}
+
+async function addGroup(user: User, name: string) {
+  await openTab(user, 'Groups')
+  await press(user, `Add group ${name}`)
+}
 
 const press = (user: User, name: string) => user.click(screen.getByRole('button', { name }))
 
@@ -78,13 +93,12 @@ describe('App', () => {
 
     await addCombatant(user, 'Fighter', '12')
     await addCombatant(user, 'Wizard', '8')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await saveGroup(user, 'The Party')
 
     await user.click(screen.getByRole('button', { name: 'Clear' }))
     expect(screen.queryAllByTestId('combatant-row')).toHaveLength(0)
 
-    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    await addGroup(user, 'The Party')
     expect(rowNames()).toEqual(['Fighter', 'Wizard'])
   })
 
@@ -94,18 +108,17 @@ describe('App', () => {
 
     await addCombatant(user, 'Fighter', '12')
     await addCombatant(user, 'Wizard', '8')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await saveGroup(user, 'The Party')
 
     // Everyone is already here: nothing is added, and the user is told.
-    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    await addGroup(user, 'The Party')
     expect(rowNames()).toHaveLength(2)
     expect(screen.getByText('Everyone in The Party is already here.')).toBeInTheDocument()
 
     // Remove one by mistake: only that one comes back.
     await user.click(screen.getByRole('button', { name: /remove wizard/i }))
     expect(rowNames()).toEqual(['Fighter'])
-    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    await addGroup(user, 'The Party')
     expect(rowNames()).toHaveLength(2)
     expect(rowNames()).toContain('Wizard')
   })
@@ -135,10 +148,9 @@ describe('App', () => {
     render(<App />)
     await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
     await addCombatant(user, 'Goblin', '15')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'Goblins')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await saveGroup(user, 'Goblins')
 
-    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
+    await addGroup(user, 'Goblins')
     expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2'])
   })
 
@@ -147,17 +159,16 @@ describe('App', () => {
     const { unmount } = render(<App />)
     await user.selectOptions(screen.getByLabelText('Type'), 'Monster')
     await addCombatant(user, 'Goblin', '15')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'Goblins')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
-    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
+    await saveGroup(user, 'Goblins')
+    await addGroup(user, 'Goblins')
+    await addGroup(user, 'Goblins')
     expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3'])
 
     await user.click(screen.getByRole('button', { name: /remove goblin 3/i }))
     unmount()
     render(<App />)
 
-    await user.click(screen.getByRole('button', { name: 'Add group Goblins' }))
+    await addGroup(user, 'Goblins')
     expect(rowNames()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 4'])
   })
 
@@ -259,6 +270,7 @@ describe('Group export/import', () => {
   it('imports groups from a file and reports what happened', async () => {
     const user = userEvent.setup()
     render(<App />)
+    await openTab(user, 'Groups')
     // Live regions must exist (empty) *before* the message, or screen readers may not announce it.
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
@@ -274,6 +286,7 @@ describe('Group export/import', () => {
   it('shows an error for a bad file and keeps existing groups', async () => {
     const user = userEvent.setup()
     render(<App />)
+    await openTab(user, 'Groups')
     await user.upload(screen.getByLabelText('Import groups'), groupsFile([goblins]))
 
     await user.upload(
@@ -292,6 +305,7 @@ describe('Group export/import', () => {
     const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake')
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     render(<App />)
+    await openTab(user, 'Groups')
 
     expect(screen.getByRole('button', { name: 'Export groups' })).toBeDisabled()
     await user.upload(screen.getByLabelText('Import groups'), groupsFile([goblins]))
@@ -390,15 +404,14 @@ describe('players at the table', () => {
     await seat(user, 'Alex')
     await addCombatant(user, 'Lyra', '12')
     await assign(user, 'Lyra', 'Alex')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await saveGroup(user, 'The Party')
     await user.click(screen.getByRole('button', { name: 'Clear' }))
 
     unmount()
     render(<App />)
     await press(user, 'Edit table')
     expect(within(seatOf('Alex')).getByText('No character yet')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    await addGroup(user, 'The Party')
     expect(playerOf('Lyra')).toBe('Played by Alex')
     expect(within(seatOf('Alex')).getByText('plays Lyra')).toBeInTheDocument()
   })
@@ -412,13 +425,12 @@ describe('players at the table', () => {
     await addCombatant(user, 'Thorin', '15')
     await assign(user, 'Lyra', 'Alex')
     await assign(user, 'Thorin', 'Sam')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await saveGroup(user, 'The Party')
     await user.click(screen.getByRole('button', { name: 'Clear' }))
 
     await user.click(screen.getByRole('button', { name: 'Edit table' }))
     await user.click(screen.getByRole('button', { name: 'Remove Alex from the table' }))
-    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    await addGroup(user, 'The Party')
     expect(playerOf('Lyra')).toBe('Unassigned')
     expect(playerOf('Thorin')).toBe('Played by Sam')
   })
@@ -432,15 +444,14 @@ describe('players at the table', () => {
     await addCombatant(user, 'Thorin', '15')
     await assign(user, 'Lyra', 'Alex')
     await assign(user, 'Thorin', 'Alex')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'The Party')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await saveGroup(user, 'The Party')
 
     // Thorin leaves and Sam takes over Lyra. The group still says Alex plays both.
     await user.click(screen.getByRole('button', { name: 'Remove Thorin' }))
     await assign(user, 'Lyra', 'Sam')
     await addCombatant(user, 'Vex', '3')
     await assign(user, 'Vex', 'Alex')
-    await user.click(screen.getByRole('button', { name: 'Add group The Party' }))
+    await addGroup(user, 'The Party')
     expect(playerOf('Thorin')).toBe('Played by Alex')
     expect(playerOf('Vex')).toBe('Played by Alex')
     expect(playerOf('Lyra')).toBe('Played by Sam')
@@ -503,6 +514,44 @@ describe('a calm page', () => {
     expect(playerOf('Lyra')).toBe('Played by Sam')
     await user.click(screen.getByRole('button', { name: /undo/i }))
     expect(playerOf('Lira')).toBe('Unassigned')
+  })
+})
+
+describe('sidebar tabs', () => {
+  it('shows one panel at a time and keeps what was typed in the others', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByLabelText('Name'), 'Gob')
+    await openTab(user, 'Groups')
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
+    expect(screen.getByLabelText('Name')).not.toBeVisible()
+
+    await openTab(user, 'Add combatant')
+    expect(screen.getByLabelText('Name')).toBeVisible()
+    expect(screen.getByLabelText('Name')).toHaveValue('Gob')
+  })
+
+  it('moves between tabs with the arrow keys, Home and End', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const add = screen.getByRole('tab', { name: 'Add combatant' })
+    const groups = screen.getByRole('tab', { name: 'Groups' })
+    await user.click(add)
+
+    for (const [key, selected] of [
+      ['{ArrowRight}', groups],
+      ['{ArrowRight}', add], // round again from the last one
+      ['{ArrowLeft}', groups],
+      ['{Home}', add],
+      ['{End}', groups],
+    ] as const) {
+      await user.keyboard(key)
+      expect(selected).toHaveFocus()
+      expect(selected).toHaveAttribute('aria-selected', 'true')
+    }
+    // Tab goes on to the panel, not to the other tabs.
+    await user.tab()
+    expect(screen.getByLabelText('Save current list as a group')).toHaveFocus()
   })
 })
 
@@ -718,10 +767,9 @@ describe('sharing one roll', () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await addKlargAndGoblins(user)
-    await user.type(screen.getByLabelText('Save current list as a group'), 'Cave')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await saveGroup(user, 'Cave')
     await user.click(screen.getByRole('button', { name: 'Clear' }))
-    await user.click(screen.getByRole('button', { name: 'Add group Cave' }))
+    await addGroup(user, 'Cave')
     expectGoblinsEqual('Goblin 1', 'Goblin 2', 'Goblin 3')
     expect(screen.getAllByText(/shared by 3/)).toHaveLength(3)
   })
@@ -794,15 +842,15 @@ describe('spotlight mode', () => {
     const user = userEvent.setup()
     render(<App />)
     await startScene(user)
-    await user.type(screen.getByLabelText('Save current list as a group'), 'Everyone')
-    await click(user, 'Save')
+    await saveGroup(user, 'Everyone')
     await click(user, 'Remove Rogue')
-    await click(user, 'Add group Everyone')
+    await addGroup(user, 'Everyone')
     expect(rowNames()).toEqual(['Wizard', 'Goblin 1', 'Rogue', 'Goblin 2'])
 
     await pressOption(user, 'Initiative')
     expect(screen.getByLabelText('Initiative for Rogue')).toHaveValue(null)
     expect(screen.getByLabelText('Initiative for Wizard')).toHaveValue(12)
+    await openTab(user, 'Add combatant')
     await user.type(screen.getByLabelText('Initiative roll'), 'zzz')
     await pressOption(user, 'Spotlight')
     await user.type(screen.getByLabelText('Name'), 'Ogre')
@@ -872,7 +920,7 @@ describe('spotlight mode', () => {
 
 describe('campaigns', () => {
   const picker = () => screen.getByLabelText('Campaign')
-  const characters = () => within(screen.getByRole('region', { name: 'Characters' }))
+  const characters = () => within(screen.getByRole('tabpanel', { name: 'Characters' }))
   const button = (name: string) => screen.getByRole('button', { name })
 
   async function createCampaign(user: User, name: string) {
@@ -882,6 +930,7 @@ describe('campaigns', () => {
   }
 
   async function addCharacter(user: User, name: string, formula: string, player?: string) {
+    await openTab(user, 'Characters')
     if (!screen.queryByRole('form', { name: 'New character' })) await user.click(button('New character'))
     const form = within(screen.getByRole('form', { name: 'New character' }))
     await user.type(form.getByLabelText('Character name'), name)
@@ -895,7 +944,7 @@ describe('campaigns', () => {
     const user = userEvent.setup()
     render(<App />)
     expect(picker()).toHaveDisplayValue('Quick fight')
-    expect(screen.queryByRole('region', { name: 'Characters' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Characters' })).not.toBeInTheDocument()
     await addCombatant(user, 'Alice', '5')
     expect(rowNames()).toEqual(['Alice'])
   })
@@ -1045,11 +1094,10 @@ describe('campaigns', () => {
     const user = userEvent.setup()
     render(<App />)
     await addCombatant(user, 'Goblin', '5')
-    await user.type(screen.getByLabelText('Save current list as a group'), 'Pack')
-    await user.click(button('Save'))
+    await saveGroup(user, 'Pack')
     await createCampaign(user, 'One')
     await createCampaign(user, 'Two')
-    await user.click(button('Add group Pack'))
+    await addGroup(user, 'Pack')
     expect(rowNames()).toEqual(['Goblin'])
   })
 
@@ -1121,6 +1169,30 @@ describe('campaigns', () => {
     expect(form.queryByLabelText('Initiative roll')).not.toBeInTheDocument()
     await user.click(button('+ Add all'))
     expect(rowNames()).toEqual(['Lyra'])
+  })
+
+  it('starts a campaign on its characters, and a quick fight on adding a combatant', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent)
+    expect(tabs()).toEqual(['Add combatant', 'Groups'])
+    expect(screen.getByRole('tabpanel', { name: 'Add combatant' })).toBeVisible()
+    await openTab(user, 'Groups')
+
+    await createCampaign(user, 'Phandelver')
+    expect(tabs()).toEqual(['Characters', 'Add combatant', 'Groups'])
+    expect(screen.getByRole('tab', { name: 'Characters' })).toHaveAttribute('aria-selected', 'true')
+    expect(characters().getByRole('button', { name: 'New character' })).toBeInTheDocument()
+
+    // Another encounter of the same campaign keeps the tab.
+    await openTab(user, 'Groups')
+    await pressOption(user, 'New encounter', 'Encounter options')
+    await user.keyboard('Crypt 2{Enter}')
+    expect(screen.getByRole('tabpanel', { name: 'Groups' })).toBeVisible()
+
+    await openTab(user, 'Characters')
+    await user.selectOptions(picker(), 'Quick fight')
+    expect(screen.getByRole('tabpanel', { name: 'Add combatant' })).toBeVisible()
   })
 
   it('Escape cancels a new campaign and returns the focus', async () => {

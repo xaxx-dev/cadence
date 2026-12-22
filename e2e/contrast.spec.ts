@@ -72,6 +72,7 @@ function findLowContrast(): string[] {
 }
 
 async function add(page: Page, name: string, formula: string, kind: string, player?: string) {
+  await page.getByRole('tab', { name: 'Add combatant' }).click()
   await page.getByLabel('Type').selectOption(kind)
   await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Initiative roll').fill(formula)
@@ -104,9 +105,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await add(page, 'Goblin', '7', 'monster')
     await add(page, 'Ogre', '6', 'monster')
     await page.getByRole('button', { name: 'Take Ogre out of the fight' }).click()
+    await expectReadable('before the fight')
+    await page.getByRole('tab', { name: 'Groups' }).click()
     await page.getByLabel('Save current list as a group').fill('Everyone')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expectReadable('before the fight')
+    await expectReadable('groups')
 
     const fighting = PLAYERS + 3
     await page.getByRole('button', { name: /start/i }).click()

@@ -1,6 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+/** The sidebar shows one tab at a time: Characters (in a campaign), Add and Groups. */
+const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
 
 async function addCombatant(page: Page, name: string, formula: string) {
+  await openTab(page, 'Add combatant')
   await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Initiative roll').fill(formula)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
@@ -74,6 +78,7 @@ test('export groups to a file and import them back', async ({ page }, testInfo) 
   page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
   await addCombatant(page, 'Fighter', '12')
+  await openTab(page, 'Groups')
   await page.getByLabel('Save current list as a group').fill('The Party')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 
@@ -185,10 +190,12 @@ test('minions share one roll, also from a saved group after a reload', async ({ 
   }
   await expectOneRoll()
 
+  await openTab(page, 'Groups')
   await page.getByLabel('Save current list as a group').fill('Goblins')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: 'Clear' }).click()
   await page.reload()
+  await openTab(page, 'Groups')
   await page.getByRole('button', { name: 'Add group Goblins' }).click()
   await expectOneRoll()
 })
@@ -382,4 +389,61 @@ test('the first fighter is on screen without scrolling', async ({ page }) => {
 
   await expect(page.getByText('Your turn')).toBeInViewport()
   await expect(rows(page).first()).toBeInViewport({ ratio: 1 })
+})
+
+test('phone: whose turn it is and the turn buttons stay on screen', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'on a laptop they sit above the list')
+  await page.goto('/')
+  await seatSam(page)
+  await addCombatant(page, 'Rogue', '30')
+  await samPlaysRogue(page)
+  for (let i = 1; i <= 9; i++)
+    await addCombatant(page, `Bandit ${i} with a really, really long name`, `${20 - i}`)
+  await page.getByRole('button', { name: /start/i }).click()
+
+  const next = page.getByRole('button', { name: /next/i })
+  const bar = page.locator('.turn-bar')
+  /** Fails if the pinned bar covers the bottom of this element. */
+  async function expectAboveBar(what: Locator) {
+    const [box, barBox] = [(await what.boundingBox())!, (await bar.boundingBox())!]
+    expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + 1)
+  }
+
+  await page.evaluate('window.scrollTo(0, 0)')
+  await expect(next).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText('Rogue’s turn')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText('played by Sam', { exact: true })).toBeInViewport({ ratio: 1 })
+  await rows(page).nth(5).scrollIntoViewIfNeeded()
+  await next.tap()
+  await expect(page.getByText('Bandit 1 with a really, really long name’s turn')).toBeInViewport()
+
+  // At the very end of the page nothing hides behind the bar, not even on a small phone.
+  for (const width of [360, page.viewportSize()!.width]) {
+    await page.setViewportSize({ width, height: 740 })
+    await page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+    await expectAboveBar(page.locator('.sidebar'))
+    // A long name is cut short instead of pushing the buttons off the screen.
+    // Compared with the width itself, because a phone zooms out when something is too wide.
+    const nextBox = (await next.boundingBox())!
+    expect(nextBox.x + nextBox.width).toBeLessThanOrEqual(width)
+    const overflow = await page.evaluate<number>('document.body.scrollWidth - window.innerWidth')
+    expect(overflow).toBeLessThanOrEqual(0)
+  }
+
+  // Tabbing down the list never puts the focus behind the bar.
+  await page.evaluate('window.scrollTo(0, 0)')
+  await rows(page).first().getByRole('spinbutton').focus()
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab')
+    await expectAboveBar(page.locator(':focus'))
+  }
+
+  // Spotlight mode has no Next: the GM's button is there instead.
+  await page.getByRole('button', { name: 'More options' }).click()
+  await page.getByRole('button', { name: 'Spotlight', exact: true }).click()
+  await page.getByRole('button', { name: 'Give Rogue the spotlight' }).click()
+  await page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+  await expect(page.getByRole('button', { name: 'Give the GM the spotlight' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText('Rogue has the spotlight')).toBeInViewport({ ratio: 1 })
+  await expectAboveBar(page.locator('.sidebar'))
 })

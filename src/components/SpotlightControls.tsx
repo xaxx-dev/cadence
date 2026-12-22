@@ -22,30 +22,33 @@ export function SpotlightControls({ encounter, players, canUndo, dispatch }: Pro
 
   return (
     <div className="turn-controls">
-      <p className="status" aria-live="polite">
-        {holder ? (
-          <>
-            <span className="status__turn">{gmHasIt ? 'The GM' : holder.name} has the spotlight</span>
-            {player && <span className="status__player">played by {player.name}</span>}
-            {/* Also makes a second turn in a row change the text, so screen readers announce it. */}
-            <span className="status__player">
-              {turnsText(turnsTaken(encounter, gmHasIt ? GM : holder.id))}
-            </span>
-          </>
-        ) : (
-          <span className="status__turn status__turn--idle">The spotlight is open</span>
-        )}
-      </p>
+      {/* On a phone this part stays at the bottom of the screen. */}
+      <div className="turn-bar">
+        <p className="status" aria-live="polite">
+          {holder ? (
+            <>
+              <span className="status__turn">{gmHasIt ? 'The GM' : holder.name} has the spotlight</span>
+              {player && <span className="status__player">played by {player.name}</span>}
+              {/* Also makes a second turn in a row change the text, so screen readers announce it. */}
+              <span className="status__player">
+                {turnsText(turnsTaken(encounter, gmHasIt ? GM : holder.id))}
+              </span>
+            </>
+          ) : (
+            <span className="status__turn status__turn--idle">The spotlight is open</span>
+          )}
+        </p>
 
-      <div className="button-row">
-        <button
-          type="button"
-          className="primary"
-          aria-label={gmHasIt ? 'The GM goes again' : 'Give the GM the spotlight'}
-          onClick={() => dispatch({ type: 'giveSpotlight', to: GM })}
-        >
-          {gmHasIt ? 'GM goes again' : 'GM spotlight'}
-        </button>
+        <div className="button-row">
+          <button
+            type="button"
+            className="primary"
+            aria-label={gmHasIt ? 'The GM goes again' : 'Give the GM the spotlight'}
+            onClick={() => dispatch({ type: 'giveSpotlight', to: GM })}
+          >
+            {gmHasIt ? 'GM goes again' : 'GM spotlight'}
+          </button>
+        </div>
       </div>
 
       <div className="button-row button-row--secondary">

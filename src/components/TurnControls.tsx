@@ -22,35 +22,38 @@ export function TurnControls({ encounter, players, canUndo, dispatch }: Props) {
 
   return (
     <div className="turn-controls">
-      <p className="status" aria-live="polite">
-        {active ? (
-          <>
-            <span className="status__round">Round {round}</span>
-            <span className="status__turn">{active.name}&rsquo;s turn</span>
-            {player && <span className="status__player">played by {player.name}</span>}
-          </>
-        ) : allOut ? (
-          <>
-            {started && <span className="status__round">Round {round}</span>}
-            <span className="status__turn status__turn--idle">Everyone is out of the fight</span>
-          </>
-        ) : (
-          <span className="status__turn status__turn--idle">Combat not started</span>
-        )}
-      </p>
+      {/* On a phone this part stays at the bottom of the screen. */}
+      <div className="turn-bar">
+        <p className="status" aria-live="polite">
+          {active ? (
+            <>
+              <span className="status__round">Round {round}</span>
+              <span className="status__turn">{active.name}&rsquo;s turn</span>
+              {player && <span className="status__player">played by {player.name}</span>}
+            </>
+          ) : allOut ? (
+            <>
+              {started && <span className="status__round">Round {round}</span>}
+              <span className="status__turn status__turn--idle">Everyone is out of the fight</span>
+            </>
+          ) : (
+            <span className="status__turn status__turn--idle">Combat not started</span>
+          )}
+        </p>
 
-      <div className="button-row">
-        <button type="button" onClick={() => dispatch({ type: 'prev' })} disabled={!active}>
-          ◀ Prev
-        </button>
-        <button
-          type="button"
-          className="primary"
-          onClick={() => dispatch({ type: 'next' })}
-          disabled={empty || allOut}
-        >
-          {started ? 'Next ▶' : 'Start ▶'}
-        </button>
+        <div className="button-row">
+          <button type="button" onClick={() => dispatch({ type: 'prev' })} disabled={!active}>
+            ◀ Prev
+          </button>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => dispatch({ type: 'next' })}
+            disabled={empty || allOut}
+          >
+            {started ? 'Next ▶' : 'Start ▶'}
+          </button>
+        </div>
       </div>
 
       <div className="button-row button-row--secondary">

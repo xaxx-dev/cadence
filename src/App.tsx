@@ -5,6 +5,7 @@ import { EncounterBar } from './components/EncounterBar'
 import { GroupsPanel } from './components/GroupsPanel'
 import { InitiativeList } from './components/InitiativeList'
 import { PlayersPanel } from './components/PlayersPanel'
+import { SidebarTabs, type SidebarTab } from './components/SidebarTabs'
 import { SpotlightControls } from './components/SpotlightControls'
 import { TurnControls } from './components/TurnControls'
 import { openFightId, openTable } from './domain/app'
@@ -19,6 +20,43 @@ export default function App() {
   const { encounter, players, turnStyle } = table
   const spotlight = turnStyle === 'spotlight'
   const Controls = spotlight ? SpotlightControls : TurnControls
+
+  const tabs: SidebarTab[] = [
+    {
+      id: 'add',
+      label: (
+        <>
+          Add <span className="visually-hidden">combatant</span>
+        </>
+      ),
+      content: (
+        <AddCombatantForm encounter={encounter} players={players} turnStyle={turnStyle} dispatch={dispatch} />
+      ),
+    },
+    {
+      id: 'groups',
+      label: 'Groups',
+      content: (
+        // The key clears its messages, such as "already here", when another fight opens.
+        <GroupsPanel
+          key={openFightId(state) ?? 'quick-fight'}
+          groups={groups}
+          encounter={encounter}
+          players={players}
+          turnStyle={turnStyle}
+          dispatch={dispatch}
+        />
+      ),
+    },
+  ]
+  if (campaign) {
+    tabs.unshift({
+      id: 'characters',
+      label: 'Characters',
+      // The key gives each campaign its own panel, so a half-filled form can't move to another one.
+      content: <CharactersPanel key={campaign.id} campaign={campaign} dispatch={dispatch} />,
+    })
+  }
 
   return (
     <div className="app">
@@ -44,34 +82,7 @@ export default function App() {
         </section>
 
         <aside className="sidebar">
-          {campaign && (
-            <section className="panel" aria-labelledby="characters-heading">
-              <h2 id="characters-heading">Characters</h2>
-              {/* The key gives each campaign its own panel, so a half-filled form can't move to another one. */}
-              <CharactersPanel key={campaign.id} campaign={campaign} dispatch={dispatch} />
-            </section>
-          )}
-          <section className="panel" aria-labelledby="add-heading">
-            <h2 id="add-heading">Add combatant</h2>
-            <AddCombatantForm
-              encounter={encounter}
-              players={players}
-              turnStyle={turnStyle}
-              dispatch={dispatch}
-            />
-          </section>
-          <section className="panel" aria-labelledby="groups-heading">
-            <h2 id="groups-heading">Groups</h2>
-            {/* The key clears its messages, such as "already here", when another fight opens. */}
-            <GroupsPanel
-              key={openFightId(state) ?? 'quick-fight'}
-              groups={groups}
-              encounter={encounter}
-              players={players}
-              turnStyle={turnStyle}
-              dispatch={dispatch}
-            />
-          </section>
+          <SidebarTabs tabs={tabs} subject={campaign?.id ?? 'quick-fight'} />
         </aside>
       </main>
     </div>
