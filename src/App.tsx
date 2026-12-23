@@ -1,4 +1,5 @@
 import { AddCombatantForm } from './components/AddCombatantForm'
+import { AppStatus } from './components/AppStatus'
 import { CampaignBar } from './components/CampaignBar'
 import { CharactersPanel } from './components/CharactersPanel'
 import { EncounterBar } from './components/EncounterBar'
@@ -62,7 +63,7 @@ export default function App() {
     <div className="app">
       <header className="app__header">
         <h1>Cadence</h1>
-        <p className="tagline">Initiative tracker</p>
+        <AppStatus />
         <CampaignBar campaigns={campaigns} campaign={campaign} table={table} dispatch={dispatch} />
       </header>
 
