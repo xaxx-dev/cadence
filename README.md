@@ -28,8 +28,9 @@ Open the site, then:
 - **iPhone or iPad:** Share → **Add to Home Screen**. The installed app does not share data with Safari, so install it
   before you set up campaigns
 
-When there is a new version, **Update** appears next to the title. It never interrupts a fight: ignore it, and the new
-version is used the next time you open Cadence after closing it everywhere.
+When there is a new version, **Update** appears next to the title. Pressing it reloads Cadence: the fight is kept, but
+Undo starts fresh. It never interrupts a fight: ignore it, and the new version is used the next time you open Cadence
+after closing it everywhere.
 
 ## Run it locally
 

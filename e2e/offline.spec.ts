@@ -106,6 +106,9 @@ test('a new version waits for the Update button, and keeps the fight', async ({ 
   // The message fits on a small phone, and doesn't push the page down when it appears.
   expect(await page.evaluate(() => document.body.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   expect(await pageTop()).toBe(topBefore)
+  // Nor with a much wider font: every system has its own.
+  await page.addStyleTag({ content: '.app__header { letter-spacing: 0.08em !important }' })
+  expect(await pageTop()).toBe(topBefore)
   await page.setViewportSize(size)
 
   await update.click()

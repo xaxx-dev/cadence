@@ -100,9 +100,16 @@ h2 {
   gap: 8px;
 }
 
-/* Fits beside the title, also on a phone, so the page doesn't move under your finger when it appears. */
+/*
+ * Stays beside the title, also on a phone, so the page doesn't move under your finger when it appears. With a wide
+ * font the text takes two small lines, which are together no higher than the title.
+ */
 .app-status:has(button) {
+  flex: 1 1 0;
+  align-self: center;
+  align-items: center;
   font-size: 0.85rem;
+  line-height: 1.2;
 }
 
 .app-status > button {

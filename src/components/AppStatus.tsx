@@ -17,11 +17,7 @@ export function AppStatus() {
         {updateReady ? 'New version ready' : 'Initiative tracker'}
       </p>
       {updateReady && (
-        <button
-          type="button"
-          title="Reloads Cadence. Your fight is kept."
-          onClick={() => void updateServiceWorker()}
-        >
+        <button type="button" onClick={() => void updateServiceWorker()}>
           Update
         </button>
       )}
