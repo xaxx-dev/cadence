@@ -17,6 +17,20 @@ A simple, system-agnostic initiative tracker for tabletop RPGs.
   one click. Prepare several **encounters** per campaign and switch between them; each keeps its enemies, turn order
   and round. Without a campaign you are in a **quick fight**. Saved groups are shared by all of them
 - Everything is saved in your browser automatically
+- Works without internet after the first visit, and can be installed like an app
+
+## Install it
+
+Open the site, then:
+
+- **Chrome or Edge on a computer:** the install icon in the address bar
+- **Android:** browser menu → **Install app** or **Add to Home screen**
+- **iPhone or iPad:** Share → **Add to Home Screen**. The installed app does not share data with Safari, so install it
+  before you set up campaigns
+
+When there is a new version, **Update** appears next to the title. Pressing it reloads Cadence: the fight is kept, but
+Undo starts fresh. It never interrupts a fight: ignore it, and the new version is used the next time you open Cadence
+after closing it everywhere.
 
 ## Run it locally
 

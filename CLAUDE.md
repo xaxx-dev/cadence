@@ -30,6 +30,8 @@ suite fails with "Vitest failed to find the runner". That error means the wrong 
 - `src/state/` – `useAppState` hook + localStorage persistence. Users have real saved data: if you change the
   shape of `AppState`, bump the storage version in `storage.ts` and handle old data (never silently wipe it).
 - `src/components/` – UI. Drag and drop uses `@dnd-kit` (pointer, touch and keyboard).
+- Offline use: `vite-plugin-pwa` (in `vite.config.ts`) generates the service worker on build. A new version waits for
+  the Update button in `AppStatus.tsx`. Not active in `npm run dev`; tested in `e2e/offline.spec.ts`.
 - `src/index.css` – all styles. Use the CSS variables on `:root`; keep dark mode working.
 - `e2e/` – Playwright tests.
 

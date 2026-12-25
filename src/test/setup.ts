@@ -17,3 +17,8 @@ afterEach(() => {
   // Undo every vi.spyOn(...) so fakes never leak from one test into the next.
   vi.restoreAllMocks()
 })
+
+// The service worker only exists in the built app: here there is never a new version.
+vi.mock('virtual:pwa-register/react', () => ({
+  useRegisterSW: () => ({ needRefresh: [false], updateServiceWorker: async () => {} }),
+}))
